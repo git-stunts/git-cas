@@ -354,6 +354,28 @@ describe('FileIOHelper – restoreFile dangling link through an intermediate sym
   });
 });
 
+describe('FileIOHelper – restoreFile link text through a regular file', () => {
+  const getTmpDir = useTempDir('fio-restore-');
+  const cases = ['regular.bin/../victim.bin', 'regular.bin/.', 'regular.bin/'].flatMap((linkText) => [
+    [linkText, 'stream', () => createStreamRestoreService(Buffer.from('kept'))],
+    [linkText, 'bounded', () => createBoundedRestoreService(Buffer.from('kept'))],
+  ]);
+
+  it.each(cases)('rejects %j with ENOTDIR in %s mode', async (linkText, _mode, service) => {
+    const tmpDir = getTmpDir();
+    writeFileSync(path.join(tmpDir, 'regular.bin'), 'regular');
+    writeFileSync(path.join(tmpDir, 'victim.bin'), 'victim');
+    symlinkSync(linkText, path.join(tmpDir, 'out.bin'));
+    await expect(restoreFile(service(), {
+      manifest: { slug: 'notdir', chunks: [{}] },
+      outputPath: path.join(tmpDir, 'out.bin'),
+      baseDirectory: tmpDir,
+    })).rejects.toMatchObject({ code: 'ENOTDIR' });
+    expect(readFileSync(path.join(tmpDir, 'victim.bin'), 'utf8')).toBe('victim');
+    expect(readFileSync(path.join(tmpDir, 'regular.bin'), 'utf8')).toBe('regular');
+  });
+});
+
 describe('FileIOHelper – restoreFile symlink boundary', () => {
   const getTmpDir = useTempDir('fio-restore-');
 

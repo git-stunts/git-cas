@@ -531,3 +531,20 @@ describe('file materialization dangling link through an intermediate symlink', (
     }
   });
 });
+
+describe('file materialization link text through a regular file', () => {
+  it.each(['regular.txt/../victim.md', 'regular.txt/.', 'regular.txt/'])(
+    'rejects %j with ENOTDIR without consuming the source', async (linkText) => {
+      await writeFile(path.join(base, 'regular.txt'), 'regular');
+      await writeFile(path.join(base, 'victim.md'), 'victim');
+      await symlink(linkText, path.join(base, 'doc.md'));
+      let pulled = false;
+      async function* untouched() { pulled = true; yield Buffer.from('no'); }
+      await expect(materializeFile(options({ source: untouched() }))).rejects.toMatchObject({ code: 'ENOTDIR' });
+      expect(pulled).toBe(false);
+      expect(await readFile(path.join(base, 'victim.md'), 'utf8')).toBe('victim');
+      expect(await readFile(path.join(base, 'regular.txt'), 'utf8')).toBe('regular');
+      expect((await entries()).sort()).toEqual(['doc.md', 'regular.txt', 'victim.md']);
+    }
+  );
+});

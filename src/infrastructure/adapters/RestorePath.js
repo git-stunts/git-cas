@@ -40,16 +40,23 @@ export async function resolveSafeRestorePath({ baseDirectory, outputPath }) {
  * @returns {Promise<string>}
  */
 async function canonicalizeTargetPath(targetPath) {
-  const walk = { resolved: path.parse(targetPath).root, pending: splitPath(targetPath), hops: 0 };
+  const walk = { resolved: path.parse(targetPath).root, isDirectory: true, pending: splitPath(targetPath), hops: 0 };
   while (walk.pending.length > 0) {
     const part = walk.pending.shift();
+    // Any further component, including `.` and `..`, needs the path so far to be a directory.
+    if (!walk.isDirectory) { throw fsError('ENOTDIR', `Not a directory: "${walk.resolved}"`); }
     if (part === '..') {
       walk.resolved = path.dirname(walk.resolved);
     } else if (part !== '.') {
       const next = path.join(walk.resolved, part);
-      const linkText = await readLinkOrNull(next);
-      if (linkText === MISSING) { return joinMissing(next, walk.pending); }
-      if (linkText === null) { walk.resolved = next; } else { followLink(walk, linkText, targetPath); }
+      const entry = await inspect(next);
+      if (entry === MISSING) { return joinMissing(next, walk.pending); }
+      if (typeof entry === 'string') {
+        followLink(walk, entry, targetPath);
+      } else {
+        walk.resolved = next;
+        walk.isDirectory = entry.isDirectory();
+      }
     }
   }
   return walk.resolved;
@@ -57,9 +64,10 @@ async function canonicalizeTargetPath(targetPath) {
 
 /**
  * @param {string} candidate
- * @returns {Promise<string | null | typeof MISSING>} Link text, null for a non-link, or MISSING.
+ * @returns {Promise<string | import('node:fs').Stats | typeof MISSING>} Link text for a
+ *   symlink, the stats of anything else, or MISSING.
  */
-async function readLinkOrNull(candidate) {
+async function inspect(candidate) {
   let stats;
   try {
     stats = await lstat(candidate);
@@ -67,26 +75,29 @@ async function readLinkOrNull(candidate) {
     if (isNotFoundError(err)) { return MISSING; }
     throw err;
   }
-  return stats.isSymbolicLink() ? readlink(candidate) : null;
+  return stats.isSymbolicLink() ? readlink(candidate) : stats;
 }
 
 /** Queues the link's own components ahead of the rest, from the root if it is absolute. */
 function followLink(walk, linkText, targetPath) {
   walk.hops += 1;
   if (walk.hops > MAX_SYMLINK_HOPS) {
-    throw Object.assign(new Error(`Too many symbolic links resolving "${targetPath}"`), { code: 'ELOOP' });
+    throw fsError('ELOOP', `Too many symbolic links resolving "${targetPath}"`);
   }
   if (path.isAbsolute(linkText)) { walk.resolved = path.parse(path.resolve(linkText)).root; }
-  walk.pending.unshift(...splitPath(linkText));
+  // A trailing separator requires a directory, as `/.` does.
+  const endsWithSeparator = linkText.endsWith('/') || (path.sep === '\\' && linkText.endsWith('\\'));
+  const trailing = endsWithSeparator && splitPath(linkText).length > 0 ? ['.'] : [];
+  walk.pending.unshift(...splitPath(linkText), ...trailing);
 }
 
 /**
  * Past a missing component the kernel cannot look further, so the remaining
- * names are appended as they are. A `..` there would need a missing directory.
+ * names are appended as they are. A `.` or `..` there would need a missing directory.
  */
 function joinMissing(missing, rest) {
-  if (rest.includes('..')) {
-    throw Object.assign(new Error(`No such directory: "${missing}"`), { code: FILE_NOT_FOUND_CODE });
+  if (rest.includes('..') || rest.includes('.')) {
+    throw fsError(FILE_NOT_FOUND_CODE, `No such directory: "${missing}"`);
   }
   return path.join(missing, ...rest);
 }
@@ -121,3 +132,11 @@ function isNotFoundError(err) {
   return Boolean(err && typeof err === 'object' && err.code === FILE_NOT_FOUND_CODE);
 }
 
+
+/**
+ * @param {string} code - The errno-style code the kernel would report.
+ * @param {string} message
+ */
+function fsError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
