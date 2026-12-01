@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -309,6 +310,44 @@ describe('FileIOHelper – restoreFile dangling destination symlink', () => {
         code: 'SECURITY_BOUNDARY_VIOLATION',
       });
       expect(existsSync(escaped)).toBe(false);
+    } finally {
+      rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('FileIOHelper – restoreFile dangling link through an intermediate symlink', () => {
+  const getTmpDir = useTempDir('fio-restore-');
+  const modes = [
+    ['stream', () => createStreamRestoreService(Buffer.from('kept'))],
+    ['bounded', () => createBoundedRestoreService(Buffer.from('kept'))],
+  ];
+  const restore = (service, tmpDir) => restoreFile(service(), {
+    manifest: { slug: 'dangling', chunks: [{}] },
+    outputPath: path.join(tmpDir, 'out.bin'),
+    baseDirectory: tmpDir,
+  });
+
+  it.each(modes)('writes the in-base file the kernel resolves in %s mode', async (_mode, service) => {
+    const tmpDir = getTmpDir();
+    mkdirSync(path.join(tmpDir, 'sub', 'deep'), { recursive: true });
+    symlinkSync(path.join('sub', 'deep'), path.join(tmpDir, 'dir'));
+    symlinkSync('dir/../missing.bin', path.join(tmpDir, 'out.bin'));
+    await expect(restore(service, tmpDir)).resolves.toEqual({ bytesWritten: 4 });
+    expect(readFileSync(path.join(tmpDir, 'sub', 'missing.bin'), 'utf8')).toBe('kept');
+    expect(existsSync(path.join(tmpDir, 'missing.bin'))).toBe(false);
+  });
+
+  it.each(modes)('rejects when the kernel resolves outside the base in %s mode', async (_mode, service) => {
+    const tmpDir = getTmpDir();
+    const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'fio-outside-'));
+    try {
+      mkdirSync(path.join(outsideDir, 'deep'));
+      symlinkSync(path.join(outsideDir, 'deep'), path.join(tmpDir, 'dir'));
+      symlinkSync('dir/../missing.bin', path.join(tmpDir, 'out.bin'));
+      await expect(restore(service, tmpDir)).rejects.toMatchObject({ code: 'SECURITY_BOUNDARY_VIOLATION' });
+      expect(existsSync(path.join(outsideDir, 'missing.bin'))).toBe(false);
+      expect(existsSync(path.join(tmpDir, 'missing.bin'))).toBe(false);
     } finally {
       rmSync(outsideDir, { recursive: true, force: true });
     }

@@ -500,3 +500,34 @@ describe('file materialization dangling destination symlink', () => {
     }
   });
 });
+
+describe('file materialization dangling link through an intermediate symlink', () => {
+  // link -> dir/../missing, where dir is a symlink: the kernel follows dir before applying "..".
+  it('creates the file the kernel would resolve, not the lexically collapsed path', async () => {
+    await mkdir(path.join(base, 'sub', 'deep'), { recursive: true });
+    await symlink(path.join('sub', 'deep'), path.join(base, 'dir'));
+    await symlink('dir/../missing.md', path.join(base, 'doc.md'));
+    await expect(materializeFile(options())).resolves.toEqual({ bytesWritten: 8 });
+    expect(await readFile(path.join(base, 'sub', 'missing.md'), 'utf8')).toBe('complete');
+    expect((await entries()).sort()).toEqual(['dir', 'doc.md', 'sub']);
+    expect(await readlink(path.join(base, 'doc.md'))).toBe('dir/../missing.md');
+  });
+
+  it('rejects when the kernel would resolve outside the base, without consuming the source', async () => {
+    const outside = await mkdtemp(path.join(os.tmpdir(), 'cas-outside-'));
+    try {
+      await mkdir(path.join(outside, 'deep'));
+      await symlink(path.join(outside, 'deep'), path.join(base, 'dir'));
+      await symlink('dir/../missing.md', path.join(base, 'doc.md'));
+      let pulled = false;
+      async function* untouched() { pulled = true; yield Buffer.from('no'); }
+      await expect(materializeFile(options({ source: untouched() })))
+        .rejects.toMatchObject({ code: 'SECURITY_BOUNDARY_VIOLATION' });
+      expect(pulled).toBe(false);
+      expect((await entries()).sort()).toEqual(['dir', 'doc.md']);
+      expect(await readdir(outside)).toEqual(['deep']);
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+});
