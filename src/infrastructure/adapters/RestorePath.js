@@ -54,7 +54,9 @@ async function canonicalizeTargetPath(targetPath) {
       if (typeof entry === 'string') {
         followLink(walk, entry, targetPath);
       } else {
-        walk.resolved = next;
+        // `next` is not a symlink and its parent is canonical, so realpath() only
+        // returns the filesystem's own spelling, which case-insensitive volumes need.
+        walk.resolved = await realpath(next);
         walk.isDirectory = entry.isDirectory();
       }
     }
