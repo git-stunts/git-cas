@@ -1,10 +1,10 @@
 ---
 frontmatter_schema_version: 1
-document_revision: 1
+document_revision: 2
 title: "Optional file publication and runtime JSON decoding: implementation evidence"
 author: Reader librarian
 created: '2026-10-21'
-updated: '2026-10-21'
+updated: '2026-12-01'
 ---
 
 # Implementation evidence
@@ -118,3 +118,23 @@ authentication and buffering behavior. Trusted local directories, caller-owned
 cache quotas, last-rename-wins concurrency and crash orphan cleanup are explicit
 in the API reference. This is local implementation evidence, not a GitHub PR,
 review, merge, release or Reader migration.
+
+## Revision 2 (2026-12-01): scope of this evidence and decode measurement
+
+The sections above record candidate `aea2dbf` against base `25609d6`. They are not validation of the PR head. Later commits on the branch fixed review findings and merged `origin/main` at `7f8ed00` (`@git-stunts/plumbing` 4.0.0-rc.1 and the deferred `readBlobStream()`). The PR head is validated by the repository's CI workflow (lint, Node unit tests, and unit, integration and Deno declaration checks on Node, Bun and Deno). The counts and timings above are not refreshed for the head.
+
+Revision 1 named the JSON decoding change a speed-up without a before/after measurement: every CAS row in the timing table already used the runtime decoder. `test/benchmark/json-decode.bench.js` is the reproducible comparison. It decodes identical, deterministic, manifest-shaped bytes with non-ASCII names using the portable `JsonCodec` and the default `RuntimeJsonCodec`, and checks outside the timed section that both produce the same value.
+
+```sh
+docker compose run --build --rm test-node pnpm vitest bench --run test/benchmark/json-decode.bench.js
+```
+
+`json-decode-bench.log` is one run on Node v22.23.5 (aarch64, Docker on a shared Mac host):
+
+| Payload | Bytes | RuntimeJsonCodec vs JsonCodec |
+| --- | ---: | ---: |
+| 1 chunk | 329 | 2.69x faster |
+| 64 chunks | 12,609 | 3.82x faster |
+| 1,024 chunks | 200,762 | 4.80x faster |
+
+Two earlier runs on the same host gave 2.64x to 2.93x, 3.21x to 3.82x and 5.76x to 6.04x for the same payloads. This measures decode alone, not end-to-end member resolution, and is not a latency promise.

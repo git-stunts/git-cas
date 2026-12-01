@@ -93,4 +93,4 @@ process in [docs/method/process.md](../method/process.md).
 
 ## Local implementation evidence
 
-- [0064 implementation witness](./0064-reader-materialization/witness/WITNESS.md) — Reader librarian, revision 1, 2026-10-21; SHA-256 `7604ac699dbd3db15cd214ae2b5a947f6fd54fc88ca8a114a3722d5c409e7d2a`.
+- [0064 implementation witness](./0064-reader-materialization/witness/WITNESS.md) — Reader librarian, revision 2, 2026-12-01; SHA-256 `096f47725054e7698c3e3ab65567be3275804c3a85e1a97dd6bba1b86aae1502`.

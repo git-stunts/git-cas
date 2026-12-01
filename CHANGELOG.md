@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Optional `@git-stunts/git-cas/files` helper `materializeFile()` streams an async byte source to a private sibling file, then renames on success. It supports cancellation and optional whole-plaintext SHA-256 verification, reuses restore path confinement, rejects an output path that resolves to the base directory before reading the source, rejects source chunks that are not `Uint8Array` with `INVALID_OPTIONS`, and leaves the core byte-stream and buffer APIs unchanged. `restoreFile()` changes only by the path fix listed under Fixed.
+- Optional `@git-stunts/git-cas/files` helper `materializeFile()` streams an async byte source to a private sibling file, then renames on success, and resolves if and only if the file was published. It does not fsync. It supports cancellation, which always rejects with `signal.reason`, and optional whole-plaintext SHA-256 verification. It follows a destination symlink that resolves inside the base and replaces the file it names. It reuses restore path confinement, rejects an output path that resolves to the base directory before reading the source, rejects source chunks that are not `Uint8Array` with `INVALID_OPTIONS`, and leaves the core byte-stream and buffer APIs unchanged. `restoreFile()` changes only by the path fix listed under Fixed.
 
 ### Changed
 
@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Performance
 
-- The default JSON façade uses a runtime adapter for native UTF-8 decoding; the exported portable JsonCodec stays unchanged. Runtimes whose `TextDecoder` rejects the `fatal` option, such as Node builds without ICU, use the portable decoder. Malformed-byte fallback, BOM handling, JSON parsing, validation and stored encoding remain compatible.
+- The default JSON façade uses a runtime adapter for native UTF-8 decoding; the exported portable JsonCodec stays unchanged. `test/benchmark/json-decode.bench.js` measured decoding of generated manifest-shaped metadata 2.6x to 6x faster on Node 22, rising with payload size. Runtimes whose `TextDecoder` rejects the `fatal` option, such as Node builds without ICU, use the portable decoder. Malformed-byte fallback, BOM handling, JSON parsing, validation and stored encoding remain compatible.
 
 ### Fixed
 
