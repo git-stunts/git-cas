@@ -11,7 +11,7 @@ process in [docs/method/process.md](../method/process.md).
 
 ## Active METHOD Cycles
 
-- [0064-reader-materialization — reader-materialization](./0064-reader-materialization/reader-materialization.md) — draft, revision 1, Reader librarian, 2026-10-21; SHA-256 `82a686a6c1d58272f814243cc4326d7a46c3fd52fd9d4a536bffceb7138b2724`.
+- [0064-reader-materialization — reader-materialization](./0064-reader-materialization/reader-materialization.md) — draft, revision 2, Reader librarian, 2026-12-01; SHA-256 `b7ed2989d1889717c6146516b4b045139f090efd4207a0087dd944703df599a3`.
 
 - [0062-mktree-transport-recovery - mktree-transport-recovery](./0062-mktree-transport-recovery/mktree-transport-recovery.md)
 

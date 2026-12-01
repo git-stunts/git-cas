@@ -1,7 +1,7 @@
 ---
 title: "PERF/API - Metadata decoding and optional file materialization"
 author: Reader librarian
-document_revision: 1
+document_revision: 2
 cycle: '0064'
 task_id: reader-materialization
 legend: API
@@ -14,7 +14,7 @@ sponsors:
   human: James
   agent: Reader librarian
 created: '2026-10-21'
-updated: '2026-10-21'
+updated: '2026-12-01'
 ---
 
 # Metadata decoding and optional file materialization
@@ -120,10 +120,7 @@ BOM preservation prevents silently accepting previously rejected JSON.
 
 ## Error Contract
 
-The API reference names invalid options, boundary escape, digest mismatch and
-underlying source/filesystem/cancellation errors. Rename is a distinct commit
-point: a subsequent cleanup error may be observed after publication. The
-original source error is normally propagated through the pipeline.
+The API reference names invalid options, boundary escape, digest mismatch, source and filesystem errors, and cancellation. Rename is the commit point, and the call resolves if and only if the file was published: a cleanup error after the rename is not reported and leaves a reclaimable empty private directory, and a cleanup error after an earlier failure leaves that earlier failure as the rejection. Source errors are propagated unchanged, including falsy rejection values. Cancellation observed before the rename rejects with `signal.reason`; once the rename has started, publication completes and the call resolves.
 
 ## Security / Trust / Redaction Posture
 

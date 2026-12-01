@@ -7,14 +7,14 @@ export interface MaterializeFileOptions {
   outputPath: string;
   /** Optional whole-plaintext SHA-256, checked before the rename. */
   expectedSha256?: string;
-  /** Cancellation rejects with `signal.reason`. */
+  /** Cancellation before the rename starts rejects with `signal.reason`; after that, publication completes. */
   signal?: AbortSignal;
 }
 
 /**
  * Stream to a private sibling temporary file, then atomically replace the destination.
- * Resolves if and only if the file was published. A destination symlink is followed:
- * the in-base file it names is replaced and the link is kept.
+ * Resolves if and only if the file was published. A destination symlink, even a dangling
+ * one, is followed: the in-base file it names is replaced or created and the link is kept.
  * Does not fsync, create parents, manage retention or make a directory transaction.
  */
 export function materializeFile(options: MaterializeFileOptions): Promise<{ bytesWritten: number }>;
