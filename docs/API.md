@@ -1035,6 +1035,41 @@ Encrypted restore behavior follows the existing streaming matrix; explicit
 Missing transferred objects fail with `HANDLE_TARGET_MISSING`. A handle created
 for a different manifest codec fails with `HANDLE_CODEC_MISMATCH`.
 
+### Optional file materialization (`@git-stunts/git-cas/files`)
+
+```javascript
+import { materializeFile } from '@git-stunts/git-cas/files';
+
+const result = await materializeFile({
+  source: cas.assets.open({ handle, encryptionKey }),
+  baseDirectory: '/existing/cache',
+  outputPath: 'document.md',
+  // Optional extra whole-plaintext verification, for example from a catalog:
+  expectedSha256: catalog.sha256,
+  signal: controller.signal,
+});
+// result: { bytesWritten }
+```
+
+This opt-in filesystem helper consumes an `AsyncIterable<Uint8Array>` with
+backpressure. It works with `assets.open()` and `restoreStream()` or another
+byte source. `assets.open()`, `restoreStream()`, `restore()` and the existing
+`restoreFile()` keep their contracts. No caller is switched to file output.
+
+`source`, `baseDirectory` and `outputPath` are required. The base and output parent must exist. Absolute output paths must remain inside the base. The output path must name a file inside the base, not the base directory itself; that path is rejected before the source is read. Existing symlink prefixes are resolved using the same path boundary as `restoreFile()`. Parent directories are trusted local application directories; this check does not make concurrent hostile path replacement safe.
+
+If `outputPath` itself is a symlink, the helper follows it, even when it dangles: the path it names must resolve inside the base, the file there is replaced or created, and the link is left in place. A link that names a path outside the base is rejected with `SECURITY_BOUNDARY_VIOLATION` before the source is read, and a symlink loop is rejected with the runtime's `ELOOP` error. Link text is resolved one component at a time, as the kernel resolves it; text that passes through a regular file, such as `file.txt/../x`, is rejected with `ENOTDIR` before the source is read. The helper never replaces the link itself.
+
+The helper writes a private, uniquely named sibling temporary file, waits for the source and write pipeline to complete, optionally compares the plaintext SHA-256, checks cancellation, then renames into place. It does not collect the whole file. Encryption authentication and existing buffering limits belong to the source: whole-object `assets.open()` retains its existing buffer limits. Without `expectedSha256`, there is no additional whole-file digest check beyond what the source provides. Digest hex is case-insensitive. Each chunk is copied when it is pulled, so the published file, and any digest check, hold exactly the bytes the source yielded, even if the source reuses a buffer after yielding it.
+
+The helper does not iterate the source until the options and path checks have passed, so a rejected call starts no read. `assets.open()` does no work, and starts no `git cat-file`, before its first pull. Once started, the helper pulls continuously, limited only by write backpressure.
+
+The call resolves if and only if the file was published. Rename is the publication point. Source, authentication, write, digest and cancellation failures before rename reject and leave an existing destination untouched. Cancellation and write failures settle the call even while the source is waiting to produce its next chunk; the helper then asks the source to return, without waiting for it to resume. A source that was blocked in a pull may therefore finish that one pull after the call settles, and that late pull's bytes or error are discarded, so closing the CAS session once the call settles is safe. Temporary output is removed on success and failure. If removing the empty temporary directory fails after publication, the call still resolves and the directory can remain. If cleanup also fails after an earlier failure, the earlier failure is reported and the private temporary directory can remain. The final file has permissions no broader than `0600`. Concurrent successful publishers use last-rename-wins behavior.
+
+This guarantees atomic visibility of one file on filesystems supporting atomic same-filesystem rename. It does not fsync the file or its directory. After a crash or power loss, the destination can therefore hold the previous contents, the new contents, or, on some filesystems, an empty or truncated file, and a private `.git-cas-materialize-*` temporary directory can remain beside it. An application that needs durability must fsync itself; it may delete leftover `.git-cas-materialize-*` directories after establishing that no active writer owns them. The helper does not create parents, transfer retention, change Git refs, enforce cache quotas, manage eviction, or transact a whole directory. Applications own those policies.
+
+Errors: malformed options, digest syntax, a `signal` that is not an `AbortSignal` or a source chunk that is not a `Uint8Array` use `INVALID_OPTIONS`; an escaping path or an output path that resolves to the base directory uses `SECURITY_BOUNDARY_VIOLATION`; a full-file digest mismatch uses `INTEGRITY_ERROR`. Cancellation observed before the rename rejects with `signal.reason`. The helper checks the signal last just before the rename; once the rename has started, cancellation cannot stop publication, and the call resolves with the published file. Source errors are propagated unchanged, including falsy rejection values; filesystem errors retain their underlying runtime error forms.
+
 ### `assets.adopt()`
 
 ```javascript

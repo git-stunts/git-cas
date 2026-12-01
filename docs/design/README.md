@@ -11,6 +11,8 @@ process in [docs/method/process.md](../method/process.md).
 
 ## Active METHOD Cycles
 
+- [0064-reader-materialization — reader-materialization](./0064-reader-materialization/reader-materialization.md) — draft, revision 2, Reader librarian, 2026-12-01; SHA-256 `b7ed2989d1889717c6146516b4b045139f090efd4207a0087dd944703df599a3`.
+
 - [0062-mktree-transport-recovery - mktree-transport-recovery](./0062-mktree-transport-recovery/mktree-transport-recovery.md)
 
 - [0054-batched-page-retention - batched-page-retention](./0054-batched-page-retention/batched-page-retention.md)
@@ -88,3 +90,7 @@ process in [docs/method/process.md](../method/process.md).
 ## Archived Or Retired Cycle Docs
 
 - [docs/archive/design](../archive/design/README.md)
+
+## Local implementation evidence
+
+- [0064 implementation witness](./0064-reader-materialization/witness/WITNESS.md) — Reader librarian, revision 2, 2026-12-01; SHA-256 `096f47725054e7698c3e3ab65567be3275804c3a85e1a97dd6bba1b86aae1502`.

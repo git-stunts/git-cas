@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -263,6 +265,114 @@ describe('FileIOHelper – restoreFile path boundary', () => {
     })).rejects.toMatchObject({
       code: 'SECURITY_BOUNDARY_VIOLATION',
     });
+  });
+
+  it('accepts a file name inside the base directory that begins with two dots', async () => {
+    const tmpDir = getTmpDir();
+    const outputPath = path.join(tmpDir, '..cache');
+    await expect(restoreFile(createStreamRestoreService(Buffer.from('kept')), {
+      manifest: {},
+      outputPath,
+      baseDirectory: tmpDir,
+    })).resolves.toEqual({ bytesWritten: 4 });
+    expect(readFileSync(outputPath, 'utf8')).toBe('kept');
+  });
+});
+
+describe('FileIOHelper – restoreFile dangling destination symlink', () => {
+  const getTmpDir = useTempDir('fio-restore-');
+
+  it.each([['stream', () => createStreamRestoreService(Buffer.from('kept'))], ['bounded', () => createBoundedRestoreService(Buffer.from('kept'))]])(
+    'follows a dangling in-base destination symlink in %s mode and keeps the link', async (_mode, service) => {
+      const tmpDir = getTmpDir();
+      symlinkSync('target.bin', path.join(tmpDir, 'out.bin'));
+      await expect(restoreFile(service(), {
+        manifest: { slug: 'dangling', chunks: [{}] },
+        outputPath: path.join(tmpDir, 'out.bin'),
+        baseDirectory: tmpDir,
+      })).resolves.toEqual({ bytesWritten: 4 });
+      expect(readFileSync(path.join(tmpDir, 'target.bin'), 'utf8')).toBe('kept');
+      expect(readlinkSync(path.join(tmpDir, 'out.bin'))).toBe('target.bin');
+    }
+  );
+
+  it('rejects a dangling destination symlink whose target is outside the base', async () => {
+    const tmpDir = getTmpDir();
+    const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'fio-outside-'));
+    const escaped = path.join(outsideDir, 'escape.bin');
+    symlinkSync(escaped, path.join(tmpDir, 'out.bin'));
+    try {
+      await expect(restoreFile(createStreamRestoreService(), {
+        manifest: {},
+        outputPath: path.join(tmpDir, 'out.bin'),
+        baseDirectory: tmpDir,
+      })).rejects.toMatchObject({
+        code: 'SECURITY_BOUNDARY_VIOLATION',
+      });
+      expect(existsSync(escaped)).toBe(false);
+    } finally {
+      rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('FileIOHelper – restoreFile dangling link through an intermediate symlink', () => {
+  const getTmpDir = useTempDir('fio-restore-');
+  const modes = [
+    ['stream', () => createStreamRestoreService(Buffer.from('kept'))],
+    ['bounded', () => createBoundedRestoreService(Buffer.from('kept'))],
+  ];
+  const restore = (service, tmpDir) => restoreFile(service(), {
+    manifest: { slug: 'dangling', chunks: [{}] },
+    outputPath: path.join(tmpDir, 'out.bin'),
+    baseDirectory: tmpDir,
+  });
+
+  it.each(modes)('writes the in-base file the kernel resolves in %s mode', async (_mode, service) => {
+    const tmpDir = getTmpDir();
+    mkdirSync(path.join(tmpDir, 'sub', 'deep'), { recursive: true });
+    symlinkSync(path.join('sub', 'deep'), path.join(tmpDir, 'dir'));
+    symlinkSync('dir/../missing.bin', path.join(tmpDir, 'out.bin'));
+    await expect(restore(service, tmpDir)).resolves.toEqual({ bytesWritten: 4 });
+    expect(readFileSync(path.join(tmpDir, 'sub', 'missing.bin'), 'utf8')).toBe('kept');
+    expect(existsSync(path.join(tmpDir, 'missing.bin'))).toBe(false);
+  });
+
+  it.each(modes)('rejects when the kernel resolves outside the base in %s mode', async (_mode, service) => {
+    const tmpDir = getTmpDir();
+    const outsideDir = mkdtempSync(path.join(os.tmpdir(), 'fio-outside-'));
+    try {
+      mkdirSync(path.join(outsideDir, 'deep'));
+      symlinkSync(path.join(outsideDir, 'deep'), path.join(tmpDir, 'dir'));
+      symlinkSync('dir/../missing.bin', path.join(tmpDir, 'out.bin'));
+      await expect(restore(service, tmpDir)).rejects.toMatchObject({ code: 'SECURITY_BOUNDARY_VIOLATION' });
+      expect(existsSync(path.join(outsideDir, 'missing.bin'))).toBe(false);
+      expect(existsSync(path.join(tmpDir, 'missing.bin'))).toBe(false);
+    } finally {
+      rmSync(outsideDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('FileIOHelper – restoreFile link text through a regular file', () => {
+  const getTmpDir = useTempDir('fio-restore-');
+  const cases = ['regular.bin/../victim.bin', 'regular.bin/.', 'regular.bin/'].flatMap((linkText) => [
+    [linkText, 'stream', () => createStreamRestoreService(Buffer.from('kept'))],
+    [linkText, 'bounded', () => createBoundedRestoreService(Buffer.from('kept'))],
+  ]);
+
+  it.each(cases)('rejects %j with ENOTDIR in %s mode', async (linkText, _mode, service) => {
+    const tmpDir = getTmpDir();
+    writeFileSync(path.join(tmpDir, 'regular.bin'), 'regular');
+    writeFileSync(path.join(tmpDir, 'victim.bin'), 'victim');
+    symlinkSync(linkText, path.join(tmpDir, 'out.bin'));
+    await expect(restoreFile(service(), {
+      manifest: { slug: 'notdir', chunks: [{}] },
+      outputPath: path.join(tmpDir, 'out.bin'),
+      baseDirectory: tmpDir,
+    })).rejects.toMatchObject({ code: 'ENOTDIR' });
+    expect(readFileSync(path.join(tmpDir, 'victim.bin'), 'utf8')).toBe('victim');
+    expect(readFileSync(path.join(tmpDir, 'regular.bin'), 'utf8')).toBe('regular');
   });
 });
 

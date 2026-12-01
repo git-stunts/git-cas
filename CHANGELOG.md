@@ -7,13 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Optional `@git-stunts/git-cas/files` helper `materializeFile()` streams an async byte source to a private sibling file, then renames on success, and resolves if and only if the file was published. It does not fsync. It supports cancellation, which rejects with `signal.reason` until the rename starts, and optional whole-plaintext SHA-256 verification. It follows a destination symlink, including a dangling one, that resolves inside the base and replaces or creates the file it names. It reuses restore path confinement, rejects an output path that resolves to the base directory before reading the source, rejects source chunks that are not `Uint8Array` with `INVALID_OPTIONS`, and leaves the core byte-stream and buffer APIs unchanged. `restoreFile()` changes only by the path fixes listed under Fixed.
+
 ### Changed
 
 - `@git-stunts/plumbing` is pinned to exactly `4.0.0-rc.1`, the first 4.0.0 release candidate (npm `next` tag), in place of `^3.3.3`. An application that passes its own plumbing instance to git-cas must use the same version, `4.0.0-rc.1`, so that git-cas recognises plumbing's errors; see `UPGRADING.md`. git-cas already accepts 40- and 64-digit object ids, installs no signal handlers, supplies no custom command runner, and does not retry on plumbing timeouts. The unit and integration suites pass on Node, Bun and Deno, and 500 consecutive two-writer guarded root-set replacements (`scripts/diagnostics/stress-root-set-replacement.js`) each accept exactly one winner.
 - With 4.0.0-rc.1, a guarded `update-ref` that loses a compare-and-swap race through `plumbing.execute()` reports git's complete stderr and arrives as `GitRepositoryLockedError` (git-stunts/plumbing#9). Root-set persistence keeps its fallback that treats an exit-128 failure with empty stderr and an observed head advance as a conflict.
 
+### Performance
+
+- The default JSON façade uses a runtime adapter for native UTF-8 decoding; the exported portable JsonCodec stays unchanged. `test/benchmark/json-decode.bench.js` measured decoding of generated manifest-shaped metadata 2.6x to 6x faster on Node 22, rising with payload size. Runtimes whose `TextDecoder` rejects the `fatal` option, such as Node builds without ICU, use the portable decoder. Malformed-byte fallback, BOM handling, JSON parsing, validation and stored encoding remain compatible.
+
 ### Fixed
 
+- `restoreFile()` and `materializeFile()` accept output names inside the base directory that begin with two dots, such as `..cache`. Only `..` and paths that begin with `..` plus a separator are treated as escapes.
+- `restoreFile()` rejects an output path that is a dangling symlink to a location outside the base directory with `SECURITY_BOUNDARY_VIOLATION`. Before, the boundary check treated the missing link target as an ordinary new file inside the base, and the restore wrote through the link to the outside location. A dangling link to a path inside the base is now followed in every restore mode, creating the file it names and keeping the link; before, a bounded (buffered) restore replaced such a link with a regular file. Link text is resolved one component at a time, as the kernel resolves it, so in `dir/../file` the `..` applies after the symlink `dir` is followed. Link text that passes through a regular file, such as `file.txt/../x` or `file.txt/`, is rejected with `ENOTDIR`.
 - When `GitPersistenceAdapter.readBlobStream()` reads a blob with a one-shot `git cat-file blob` command, it now starts that command when the caller first reads the stream, not when the stream is returned. It uses that command for a blob over 10 MiB, when its `cat-file` session cannot report the object's type and size, reports a type other than blob, or fails to read the blob, and with plumbing that has no object sessions. Plumbing 4 fails a command's stdout with `UnreadOutputLimitError` once more than 10 MiB arrives unread, so with the old eager start a blob over 10 MiB whose caller waited before reading would fail. Such a stream starts no `git cat-file blob` if it is never read, and fails with `RESOURCE_CLOSED` if first read after the adapter closed. A blob of 10 MiB or less that the adapter's `cat-file` session reads is still read into memory before `readBlobStream()` returns, and its stream still yields after close.
 
 ## [7.2.0] — 2026-11-06
