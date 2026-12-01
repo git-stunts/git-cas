@@ -7,14 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.0.0-rc.1] — 2026-12-01
+
+### Breaking Changes
+
+- git-cas depends on `@git-stunts/plumbing` 4 (`^4.0.0-rc.1`) instead of 3.x. Plumbing 4 itself changes behavior for applications that also call it directly; see `UPGRADING.md`.
+- An application that passes its own plumbing instance to git-cas must use plumbing 4, installed as the same copy git-cas uses. git-cas recognises plumbing's errors by class, so an instance from a separate 3.x copy turns, for example, a missing object into plumbing's `GitObjectMissingError` instead of git-cas's `GIT_OBJECT_NOT_FOUND`.
+- `GitPersistenceAdapter.readBlobStream()` starts its one-shot `git cat-file blob` command when the caller first reads the returned stream, not when the stream is returned. A stream that is never read starts no git process, and a stream first read after the adapter closed fails with `RESOURCE_CLOSED`.
+
 ### Added
 
 - Optional `@git-stunts/git-cas/files` helper `materializeFile()` streams an async byte source to a private sibling file, then renames on success, and resolves if and only if the file was published. It does not fsync. It supports cancellation, which rejects with `signal.reason` until the rename starts, and optional whole-plaintext SHA-256 verification. It follows a destination symlink, including a dangling one, that resolves inside the base and replaces or creates the file it names. It reuses restore path confinement, rejects an output path that resolves to the base directory before reading the source, rejects source chunks that are not `Uint8Array` with `INVALID_OPTIONS`, and leaves the core byte-stream and buffer APIs unchanged. `restoreFile()` changes only by the path fixes listed under Fixed.
 
 ### Changed
 
-- `@git-stunts/plumbing` is pinned to exactly `4.0.0-rc.1`, the first 4.0.0 release candidate (npm `next` tag), in place of `^3.3.3`. An application that passes its own plumbing instance to git-cas must use the same version, `4.0.0-rc.1`, so that git-cas recognises plumbing's errors; see `UPGRADING.md`. git-cas already accepts 40- and 64-digit object ids, installs no signal handlers, supplies no custom command runner, and does not retry on plumbing timeouts. The unit and integration suites pass on Node, Bun and Deno, and 500 consecutive two-writer guarded root-set replacements (`scripts/diagnostics/stress-root-set-replacement.js`) each accept exactly one winner.
+- `@git-stunts/plumbing` moves from `^3.3.3` to `^4.0.0-rc.1`, which accepts the first 4.0.0 release candidate (npm `next` tag) and every later 4.x release, including 4.0.0 final. The lockfile resolves `4.0.0-rc.1`. An application that passes its own plumbing instance to git-cas must use plumbing 4 resolved to the same installed copy, so that git-cas recognises plumbing's errors; see `UPGRADING.md`. git-cas already accepts 40- and 64-digit object ids, installs no signal handlers, supplies no custom command runner, and does not retry on plumbing timeouts. The unit and integration suites pass on Node, Bun and Deno, and 500 consecutive two-writer guarded root-set replacements (`scripts/diagnostics/stress-root-set-replacement.js`) each accept exactly one winner.
 - With 4.0.0-rc.1, a guarded `update-ref` that loses a compare-and-swap race through `plumbing.execute()` reports git's complete stderr and arrives as `GitRepositoryLockedError` (git-stunts/plumbing#9). Root-set persistence keeps its fallback that treats an exit-128 failure with empty stderr and an observed head advance as a conflict.
+- Manifests record `formatVersion` as the `MAJOR.MINOR.PATCH` core of the package version, so 8.0.0-rc.1 writes `"8.0.0"`. The manifest schema, in this release and every release since 6.0.0, accepts only three numeric components; stamping `8.0.0-rc.1` would have made every new manifest fail validation. The encryption migration script stamps the same value. Stable versions are unchanged.
+- The release workflow publishes a version that contains a hyphen, such as `8.0.0-rc.1`, to npm under the `next` dist-tag and marks its GitHub Release as a prerelease. A plain version publishes under `latest` as before. The publish step refuses to run if the dist-tag does not match the version.
 
 ### Performance
 
