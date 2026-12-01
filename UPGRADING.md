@@ -4,7 +4,9 @@ This guide covers breaking changes and migration steps for git-cas releases.
 
 ## Unreleased: `@git-stunts/plumbing` 4.0.0-rc.1
 
-git-cas now depends on `@git-stunts/plumbing` `4.0.0-rc.1`. git-cas's own API and stored data do not change. If your application also uses plumbing directly, read the plumbing 4.0.0 changelog: a deadline now kills git's whole process group and is not retried, more than 10 MiB of unread stdout fails with `UnreadOutputLimitError`, `GitSha` accepts SHA-256 ids, and plumbing forwards `SIGINT`, `SIGTERM` and `SIGHUP` to running git commands (declare a handler plumbing cannot see with `declareSignalHandler()`). A plumbing instance you pass to `ContentAddressableStore` may be 3.3 or 4.0; git-cas uses only the command, stream and session APIs both provide.
+git-cas now depends on `@git-stunts/plumbing` `4.0.0-rc.1`. git-cas's own API and stored data do not change. If your application also uses plumbing directly, read the plumbing 4.0.0 changelog: a deadline now kills git's whole process group and is not retried, more than 10 MiB of unread stdout fails with `UnreadOutputLimitError`, `GitSha` accepts SHA-256 ids, and plumbing forwards `SIGINT`, `SIGTERM` and `SIGHUP` to running git commands (declare a handler plumbing cannot see with `declareSignalHandler()`).
+
+If you pass your own plumbing instance to `ContentAddressableStore` (or to `GitPersistenceAdapter`, `GitRefAdapter` or `GitRepositoryInspectionAdapter`), change your application's `@git-stunts/plumbing` dependency to exactly `4.0.0-rc.1` as well, so that your package manager installs one copy shared with git-cas. git-cas recognises plumbing's errors (`GitObjectMissingError`, `GitProtocolError`, `InvalidArgumentError`) by class. An instance from a separately installed 3.x copy throws errors of other classes, so, for example, reading a missing object reports plumbing's `GitObjectMissingError` instead of git-cas's `GIT_OBJECT_NOT_FOUND`, and git-cas's one-time recovery of a failed object session does not run.
 
 ## v6.5.12 To v7.0.0 (candidate)
 

@@ -9,8 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `@git-stunts/plumbing` is pinned to exactly `4.0.0-rc.1`, the first 4.0.0 release candidate (npm `next` tag), in place of `^3.3.3`. git-cas needed no source changes: it already accepts 40- and 64-digit object ids, consumes or destroys every command stream, installs no signal handlers, supplies no custom command runner, and does not retry on plumbing timeouts. The unit and integration suites pass on Node, Bun and Deno, and 500 consecutive two-writer guarded root-set replacements (`scripts/diagnostics/stress-root-set-replacement.js`) each accept exactly one winner.
-- With 4.0.0-rc.1, a guarded `update-ref` that loses a compare-and-swap race through `plumbing.execute()` reports git's complete stderr and arrives as `GitRepositoryLockedError` (git-stunts/plumbing#9). Root-set persistence keeps its fallback that treats an exit-128 failure with empty stderr and an observed head advance as a conflict, for injected plumbing instances older than 4.0.0.
+- `@git-stunts/plumbing` is pinned to exactly `4.0.0-rc.1`, the first 4.0.0 release candidate (npm `next` tag), in place of `^3.3.3`. An application that passes its own plumbing instance to git-cas must use the same version, `4.0.0-rc.1`, so that git-cas recognises plumbing's errors; see `UPGRADING.md`. git-cas already accepts 40- and 64-digit object ids, installs no signal handlers, supplies no custom command runner, and does not retry on plumbing timeouts. The unit and integration suites pass on Node, Bun and Deno, and 500 consecutive two-writer guarded root-set replacements (`scripts/diagnostics/stress-root-set-replacement.js`) each accept exactly one winner.
+- With 4.0.0-rc.1, a guarded `update-ref` that loses a compare-and-swap race through `plumbing.execute()` reports git's complete stderr and arrives as `GitRepositoryLockedError` (git-stunts/plumbing#9). Root-set persistence keeps its fallback that treats an exit-128 failure with empty stderr and an observed head advance as a conflict.
+
+### Fixed
+
+- `GitPersistenceAdapter.readBlobStream()` starts `git cat-file blob` when the caller first reads the stream, not when the stream is returned. Plumbing 4 fails a command's stdout with `UnreadOutputLimitError` once more than 10 MiB arrives unread, so with the old eager start a blob over 10 MiB whose caller waited before reading would fail. A stream that is never read now starts no git process, and one first read after the adapter closed fails with `RESOURCE_CLOSED`.
 
 ## [7.2.0] — 2026-11-06
 
