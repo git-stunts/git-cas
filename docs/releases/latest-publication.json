@@ -29,5 +29,5 @@
     ],
     "result": "passed"
   },
-  "scope": "Signed tag, npm gitHead, registry integrity and GitHub Release verified. The consumer is git-warp branch chore/git-cas-7.2.0 installing the registry artifact by lockfile integrity in Docker: 333 custody and Warp tests passed, and a retained write measured 53 loose objects, down from about 301 on 7.1.0. Original observations are in issue #169."
+  "scope": "Signed tag, npm gitHead, registry integrity and GitHub Release verified. The consumer is git-warp PR #1083 installing the registry artifact by lockfile integrity in Docker: 333 custody, Warp and migration-golden tests passed, and an uncommitted probe measured 53 loose objects per retained write across 100 writes, down from about 301 per write on 7.1.0. The verification record is issue #169 comment 7308539667."
 }
