@@ -45,16 +45,42 @@ const v650PublicationPath =
 const v640PublicationPath =
   'docs/design/0049-scoped-staging-workspaces/witness/release-publication.md';
 
+function parseVersion(version) {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u.exec(version);
+  if (!match) {
+    throw new Error(`Not a semantic version: ${version}`);
+  }
+  return { core: match.slice(1, 4).map(Number), prerelease: match[4] ?? null };
+}
+
+function comparePrerelease(left, right) {
+  if (left === right) { return 0; }
+  // A version with a prerelease ranks below the same core version without one.
+  if (left === null) { return 1; }
+  if (right === null) { return -1; }
+  return left.localeCompare(right, 'en', { numeric: true });
+}
+
 function compareVersions(left, right) {
-  const leftParts = left.split('.').map(Number);
-  const rightParts = right.split('.').map(Number);
+  const leftVersion = parseVersion(left);
+  const rightVersion = parseVersion(right);
   for (let index = 0; index < 3; index += 1) {
-    if (leftParts[index] !== rightParts[index]) {
-      return leftParts[index] - rightParts[index];
+    if (leftVersion.core[index] !== rightVersion.core[index]) {
+      return leftVersion.core[index] - rightVersion.core[index];
     }
   }
-  return 0;
+  return comparePrerelease(leftVersion.prerelease, rightVersion.prerelease);
 }
+
+describe('release version ordering', () => {
+  it('orders prerelease package versions after the published release they follow', () => {
+    expect(compareVersions('7.2.0', '8.0.0-rc.1')).toBeLessThan(0);
+    expect(compareVersions('8.0.0-rc.1', '8.0.0')).toBeLessThan(0);
+    expect(compareVersions('8.0.0-rc.1', '8.0.0-rc.2')).toBeLessThan(0);
+    expect(compareVersions('8.0.0', '8.0.0')).toBe(0);
+    expect(() => compareVersions('8.0', '8.0.0')).toThrow(/Not a semantic version/u);
+  });
+});
 
 function read(relPath) {
   return readFileSync(path.join(repoRoot, relPath), 'utf8');

@@ -24,7 +24,7 @@ importers:
         specifier: ^0.10.0
         version: 0.10.0
       '@git-stunts/plumbing':
-        specifier: 4.0.0-rc.1
+        specifier: ^4.0.0-rc.1
         version: 4.0.0-rc.1
       '@git-stunts/vault':
         specifier: ^1.0.1

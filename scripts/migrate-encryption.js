@@ -489,9 +489,7 @@ async function buildLegacyDeps(plumbing) {
   const { default: NodeCompressionAdapter } = await import(
     '../src/infrastructure/adapters/NodeCompressionAdapter.js'
   );
-  const { createRequire } = await import('node:module');
-  const require = createRequire(import.meta.url);
-  const { version } = require('../package.json');
+  const { MANIFEST_FORMAT_VERSION } = await import('../src/package-version.js');
 
   return {
     persistence: new GitPersistenceAdapter({ plumbing }),
@@ -500,7 +498,7 @@ async function buildLegacyDeps(plumbing) {
     chunker: new FixedChunker({ chunkSize: 256 * 1024 }),
     compressionAdapter: new NodeCompressionAdapter(),
     chunkSize: 256 * 1024,
-    formatVersion: version,
+    formatVersion: MANIFEST_FORMAT_VERSION,
   };
 }
 

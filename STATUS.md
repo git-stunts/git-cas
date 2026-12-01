@@ -1,7 +1,7 @@
 # STATUS
 
 **Last tagged release:** `v7.2.0` (`2026-11-06`)
-**Current release state:** `v7.2.0` is published to npm and GitHub Releases ([#169](https://github.com/git-stunts/git-cas/issues/169)).
+**Current release state:** `v7.2.0` is published to npm and GitHub Releases ([#169](https://github.com/git-stunts/git-cas/issues/169)); `v8.0.0-rc.1`, which moves git-cas to plumbing 4, is an unpublished release candidate bound for the npm `next` dist-tag ([release notes](./docs/releases/v8.0.0-rc.1.md)).
 **Verification:** Signed tag `v7.2.0`, npm gitHead and release workflow `42249242979` agree on `3008b4a`. The 14-step release verifier passes at the tag, with test suites in Docker: 2,416 unit tests on Node and Bun (3 skips each), 2,407 on Deno (12 skips), and 353 integration tests on each runtime. git-warp installed the registry artifact by lockfile integrity and passed 333 custody, Warp and migration-golden tests ([git-warp#1083](https://github.com/git-stunts/git-warp/pull/1083)). [#169](https://github.com/git-stunts/git-cas/issues/169#issuecomment-7308539667) retains the verification record. v7.1.0 evidence remains in [#162](https://github.com/git-stunts/git-cas/issues/162).
 **Playback truth:** `main`
 **Runtimes:** Node.js 22.x, Bun, Deno

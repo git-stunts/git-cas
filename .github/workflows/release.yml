@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_ref:
-        description: 'Existing vX.Y.Z tag to validate, publish, and release'
+        description: 'Existing vX.Y.Z or vX.Y.Z-prerelease tag to validate, publish, and release'
         required: true
         default: 'v6.0.0'
         type: string
@@ -25,6 +25,8 @@ jobs:
     outputs:
       version: ${{ steps.check-version.outputs.version }}
       tag: ${{ steps.check-version.outputs.tag }}
+      npm-dist-tag: ${{ steps.check-version.outputs.npm-dist-tag }}
+      prerelease: ${{ steps.check-version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -45,6 +47,15 @@ jobs:
           fi
           echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          # A prerelease (any version with a hyphen, such as 8.0.0-rc.1) goes to
+          # npm under `next` and to GitHub as a prerelease; never to `latest`.
+          if [[ "$PKG_VERSION" == *-* ]]; then
+            echo "npm-dist-tag=next" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "npm-dist-tag=latest" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
 
   test:
     needs: validate
@@ -98,7 +109,20 @@ jobs:
           }
           JS
       - name: Publish to npm
-        run: npm publish --access public
+        env:
+          RELEASE_VERSION: ${{ needs.validate.outputs.version }}
+          NPM_DIST_TAG: ${{ needs.validate.outputs.npm-dist-tag }}
+        run: |
+          if [[ "$RELEASE_VERSION" == *-* ]]; then
+            EXPECTED_TAG=next
+          else
+            EXPECTED_TAG=latest
+          fi
+          if [ -z "$RELEASE_VERSION" ] || [ "$NPM_DIST_TAG" != "$EXPECTED_TAG" ]; then
+            echo "::error::Version $RELEASE_VERSION must publish under dist-tag $EXPECTED_TAG, got $NPM_DIST_TAG"
+            exit 1
+          fi
+          npm publish --access public --tag "$NPM_DIST_TAG"
 
   github-release:
     needs: [validate, publish-npm]
@@ -116,3 +140,4 @@ jobs:
         with:
           tag_name: ${{ needs.validate.outputs.tag }}
           generate_release_notes: true
+          prerelease: ${{ needs.validate.outputs.prerelease == 'true' }}

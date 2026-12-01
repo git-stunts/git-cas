@@ -70,6 +70,8 @@ reads and updates, but 7.1.0 refuses an index 7.2.0 has written; see the
 [release notes](./docs/releases/v7.2.0.md) and
 [#169](https://github.com/git-stunts/git-cas/issues/169).
 
+The v8.0.0-rc.1 release candidate moves git-cas to `@git-stunts/plumbing` 4 and is bound for npm's `next` dist-tag; `latest` stays on 7.2.0. An application that passes its own plumbing instance must use plumbing 4 too, and `readBlobStream()` now starts git on first read. See the [migration guidance](./UPGRADING.md#v720-to-v800-rc1) and [release notes](./docs/releases/v8.0.0-rc.1.md).
+
 The published v6.5.12 release bounds object-metadata requests so root sets with more than 1000 targets (936 for SHA-256) validate within Plumbing's cat-file request limits. Admission still rejects missing and mismatched targets before publication; see [v6.5.12 Release Notes](./docs/releases/v6.5.12.md).
 
 ### 1. CLI Usage
