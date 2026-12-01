@@ -48,7 +48,7 @@ jobs:
           - runtime: bun
             integration_cmd: bunx vitest run test/integration --no-file-parallelism
           - runtime: deno
-            integration_cmd: deno run -A npm:vitest run test/integration --no-file-parallelism
+            integration_cmd: deno run --node-modules-dir=manual -A npm:vitest run test/integration --no-file-parallelism
     steps:
       - uses: actions/checkout@v6
       - name: Build test-${{ matrix.runtime }}
@@ -62,5 +62,11 @@ jobs:
           deno check --config test/types/deno.json
           test/types/public-api-compatibility.ts
           test/types/file-materialization.ts
+      - name: Schema declaration compatibility (Deno, strict)
+        if: matrix.runtime == 'deno'
+        run: >-
+          docker compose run --rm test-deno
+          deno check --config test/types/deno.schema.json
+          test/types/schema-compatibility.ts
       - name: Integration tests (${{ matrix.runtime }})
         run: docker compose run --rm test-${{ matrix.runtime }} ${{ matrix.integration_cmd }}

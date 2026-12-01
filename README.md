@@ -52,10 +52,25 @@ Unlike traditional LFS which moves files to external servers, `git-cas` treats t
 
 Existing v5 users should read [UPGRADING.md](./UPGRADING.md) and run
 `npm run upgrade` in dry-run mode before restoring old encrypted vault entries.
-For the release overview, see the
-[v6.5.12 Release Notes](./docs/releases/v6.5.12.md).
+The published v7.0.0 release changes the public schema dependency to Zod 4.
+Before upgrading, read the [migration guidance](./UPGRADING.md#v6512-to-v700-candidate)
+and [release notes](./docs/releases/v7.0.0.md). This release requires
+published Plumbing 3.3.3. [Release and registry evidence](https://github.com/git-stunts/git-cas/issues/154)
+records its publication.
 
-The v6.5.12 candidate bounds object-metadata requests so root sets with more than 1000 targets (936 for SHA-256) validate within Plumbing's cat-file request limits. Admission still rejects missing and mismatched targets before publication; see [v6.5.12 Release Notes](./docs/releases/v6.5.12.md). Registry publication is pending release verification and merge.
+Published v7.1.0 adds [durable reservations](./docs/API.md#durable-reservations):
+hard record-slot admission before an application effect, pinned evidence and
+bounded recovery/inspection. See the [release notes](./docs/releases/v7.1.0.md)
+and [publication and fresh registry-consumer evidence](https://github.com/git-stunts/git-cas/issues/162).
+The signed tag, npm gitHead and successful release workflow agree on `18f87dd`.
+
+The v7.2.0 release candidate path-compresses the reservation index, so a ledger
+update writes about log16(records) trees instead of 64. A 7.1.0 index still
+reads and updates, but 7.1.0 refuses an index 7.2.0 has written; see the
+[release notes](./docs/releases/v7.2.0.md) and
+[#169](https://github.com/git-stunts/git-cas/issues/169).
+
+The published v6.5.12 release bounds object-metadata requests so root sets with more than 1000 targets (936 for SHA-256) validate within Plumbing's cat-file request limits. Admission still rejects missing and mismatched targets before publication; see [v6.5.12 Release Notes](./docs/releases/v6.5.12.md).
 
 ### 1. CLI Usage
 

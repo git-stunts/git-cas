@@ -1,6 +1,6 @@
 {
   "name": "@git-stunts/git-cas",
-  "version": "6.5.12",
+  "version": "7.2.0",
   "description": "Content-addressed storage backed by Git's object database, with optional encryption and pluggable codecs",
   "type": "module",
   "main": "index.js",
@@ -63,7 +63,10 @@
     "LICENSE",
     "CHANGELOG.md",
     "docs/releases/v6.5.11.md",
-    "docs/releases/v6.5.12.md"
+    "docs/releases/v6.5.12.md",
+    "docs/releases/v7.0.0.md",
+    "docs/releases/v7.1.0.md",
+    "docs/releases/v7.2.0.md"
   ],
   "engines": {
     "node": ">=22.0.0"
@@ -102,7 +105,7 @@
     "test:integration": "docker compose run --build --rm test-node pnpm vitest run test/integration --no-file-parallelism",
     "test:integration:node": "docker compose run --build --rm test-node npx vitest run test/integration --no-file-parallelism",
     "test:integration:bun": "docker compose run --build --rm test-bun bunx vitest run test/integration --no-file-parallelism",
-    "test:integration:deno": "docker compose run --build --rm test-deno deno run -A npm:vitest run test/integration --no-file-parallelism",
+    "test:integration:deno": "docker compose run --build --rm test-deno deno run --node-modules-dir=manual -A npm:vitest run test/integration --no-file-parallelism",
     "test:platforms": "docker compose run --build --rm test-node && docker compose run --build --rm test-bun && docker compose run --build --rm test-deno",
     "benchmark": "docker compose run --build --rm test-node pnpm vitest bench test/benchmark",
     "benchmark:local": "vitest bench test/benchmark",
@@ -120,11 +123,11 @@
     "@flyingrobots/bijou-tui": "^7.2.0",
     "@flyingrobots/bijou-tui-app": "^7.2.0",
     "@git-stunts/alfred": "^0.10.0",
-    "@git-stunts/plumbing": "^3.3.2",
+    "@git-stunts/plumbing": "4.0.0-rc.1",
     "@git-stunts/vault": "^1.0.1",
     "cbor-x": "^1.6.0",
     "commander": "14.0.3",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

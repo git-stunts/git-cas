@@ -24,8 +24,8 @@ importers:
         specifier: ^0.10.0
         version: 0.10.0
       '@git-stunts/plumbing':
-        specifier: ^3.3.2
-        version: 3.3.2
+        specifier: 4.0.0-rc.1
+        version: 4.0.0-rc.1
       '@git-stunts/vault':
         specifier: ^1.0.1
         version: 1.0.1
@@ -36,8 +36,8 @@ importers:
         specifier: 14.0.3
         version: 14.0.3
       zod:
-        specifier: ^3.24.1
-        version: 3.25.76
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@eslint/js':
         specifier: ^9.17.0
@@ -303,8 +303,8 @@ packages:
   '@git-stunts/docker-guard@0.1.0':
     resolution: {integrity: sha512-9h2kzMlidbWeoj62VybBzwEMeMySqN/p3vP03rg5enklElkde68KhwfHB3pfaSR/Cx50tnUT27Vfcb7RMcdZkA==}
 
-  '@git-stunts/plumbing@3.3.2':
-    resolution: {integrity: sha512-yGhABF9e+o+Gc2b8L8LkXJgE0ACrJI0MbytxRyhZcHKLJfZFv9LAs8RNxv4KtIXLxQHj2StlW7T14wDk0bXWPw==}
+  '@git-stunts/plumbing@4.0.0-rc.1':
+    resolution: {integrity: sha512-z6IcpMJdx9zybNEZDU5yVFdc0fySP0oXZVV2RYmi9WDgGAr6uwyoCbXOXOqRakmXr3UeA8jR/R3smLqd9vnphQ==}
     engines: {bun: '>=1.3.5', deno: '>=2.0.0', node: '>=20.0.0'}
 
   '@git-stunts/vault@1.0.1':
@@ -1003,11 +1003,8 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
-  zod@3.25.76:
-    resolution: {integrity: sha512-gzUt/qt81nXsFGKIFcC3YnfEAx5NkunCfnDlvuBSSFS02bcXu4Lmea0AFIUwbLWxWPx3d9p8S5QoaujKcNQxcQ==}
-
-  zod@4.3.6:
-    resolution: {integrity: sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==}
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
 
@@ -1170,13 +1167,13 @@ snapshots:
 
   '@git-stunts/docker-guard@0.1.0': {}
 
-  '@git-stunts/plumbing@3.3.2':
+  '@git-stunts/plumbing@4.0.0-rc.1':
     dependencies:
-      zod: 3.25.76
+      zod: 4.6.7
 
   '@git-stunts/vault@1.0.1':
     dependencies:
-      zod: 4.3.6
+      zod: 4.6.7
 
   '@humanfs/core@0.19.1': {}
 
@@ -1814,6 +1811,4 @@ snapshots:
 
   yocto-queue@0.1.0: {}
 
-  zod@3.25.76: {}
-
-  zod@4.3.6: {}
+  zod@4.6.7: {}

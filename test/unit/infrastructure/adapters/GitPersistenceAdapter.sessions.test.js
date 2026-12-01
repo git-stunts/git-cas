@@ -936,19 +936,64 @@ describe('GitPersistenceAdapter command shutdown', () => {
   });
 });
 
+/**
+ * A plumbing output stream that yields one chunk and then waits, like a Git
+ * process whose caller stopped reading part-way.
+ */
+function pausedOutputStream({ destroy, finished }) {
+  return {
+    async *[Symbol.asyncIterator]() {
+      yield Buffer.from('first chunk');
+      await new Promise(() => {});
+    },
+    destroy,
+    finished,
+  };
+}
+
+/** Reads one chunk of a blob stream and abandons it. */
+async function readOneChunkAndAbandon(source) {
+  const first = await source[Symbol.asyncIterator]().next();
+  expect(first.done).toBe(false);
+}
+
+describe('GitPersistenceAdapter deferred one-shot cat-file blob stream', () => {
+  it('starts no git cat-file blob command for a stream that is never read', async () => {
+    const plumbing = sessionPlumbing();
+    const adapter = new GitPersistenceAdapter({ plumbing, policy: noPolicy });
+
+    await adapter.readBlobStream('5'.repeat(40));
+    await adapter.close();
+
+    expect(plumbing.executeStream).not.toHaveBeenCalled();
+  });
+
+  it('refuses to start git cat-file blob for a stream first read after close', async () => {
+    const plumbing = sessionPlumbing();
+    const adapter = new GitPersistenceAdapter({ plumbing, policy: noPolicy });
+
+    const source = await adapter.readBlobStream('6'.repeat(40));
+    await adapter.close();
+
+    await expect(source[Symbol.asyncIterator]().next()).rejects.toMatchObject({
+      code: 'RESOURCE_CLOSED',
+    });
+    expect(plumbing.executeStream).not.toHaveBeenCalled();
+  });
+});
+
 describe('GitPersistenceAdapter stream shutdown', () => {
   it('destroys an abandoned output stream and waits for its Git process', async () => {
     const finished = deferred();
-    const stream = {
-      async *[Symbol.asyncIterator]() {},
+    const stream = pausedOutputStream({
       destroy: vi.fn().mockResolvedValue(undefined),
       finished: finished.promise,
-    };
+    });
     const plumbing = sessionPlumbing();
     plumbing.executeStream.mockResolvedValue(stream);
     const adapter = new GitPersistenceAdapter({ plumbing, policy: noPolicy });
 
-    await adapter.readBlobStream('3'.repeat(40));
+    await readOneChunkAndAbandon(await adapter.readBlobStream('3'.repeat(40)));
     let closeSettled = false;
     const close = adapter.close().then(() => {
       closeSettled = true;
@@ -967,15 +1012,14 @@ describe('GitPersistenceAdapter failed stream shutdown', () => {
   it('waits for process completion and preserves a destroy failure', async () => {
     const destroyError = new Error('stream destroy failed');
     const finished = deferred();
-    const stream = {
-      async *[Symbol.asyncIterator]() {},
+    const stream = pausedOutputStream({
       destroy: vi.fn().mockRejectedValue(destroyError),
       finished: finished.promise,
-    };
+    });
     const plumbing = sessionPlumbing();
     plumbing.executeStream.mockResolvedValue(stream);
     const adapter = new GitPersistenceAdapter({ plumbing, policy: noPolicy });
-    await adapter.readBlobStream('4'.repeat(40));
+    await readOneChunkAndAbandon(await adapter.readBlobStream('4'.repeat(40)));
 
     let closeSettled = false;
     const close = adapter.close().then(

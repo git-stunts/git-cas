@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Optional `@git-stunts/git-cas/files` helper `materializeFile()` streams an async byte source to a private sibling file, then renames on success. It supports cancellation and optional whole-plaintext SHA-256 verification, reuses restore path confinement, rejects an output path that resolves to the base directory before reading the source, rejects source chunks that are not `Uint8Array` with `INVALID_OPTIONS`, and leaves the core byte-stream and buffer APIs unchanged. `restoreFile()` changes only by the path fix listed under Fixed.
 
+### Changed
+
+- `@git-stunts/plumbing` is pinned to exactly `4.0.0-rc.1`, the first 4.0.0 release candidate (npm `next` tag), in place of `^3.3.3`. An application that passes its own plumbing instance to git-cas must use the same version, `4.0.0-rc.1`, so that git-cas recognises plumbing's errors; see `UPGRADING.md`. git-cas already accepts 40- and 64-digit object ids, installs no signal handlers, supplies no custom command runner, and does not retry on plumbing timeouts. The unit and integration suites pass on Node, Bun and Deno, and 500 consecutive two-writer guarded root-set replacements (`scripts/diagnostics/stress-root-set-replacement.js`) each accept exactly one winner.
+- With 4.0.0-rc.1, a guarded `update-ref` that loses a compare-and-swap race through `plumbing.execute()` reports git's complete stderr and arrives as `GitRepositoryLockedError` (git-stunts/plumbing#9). Root-set persistence keeps its fallback that treats an exit-128 failure with empty stderr and an observed head advance as a conflict.
+
 ### Performance
 
 - The default JSON façade uses a runtime adapter for native UTF-8 decoding; the exported portable JsonCodec stays unchanged. Runtimes whose `TextDecoder` rejects the `fatal` option, such as Node builds without ICU, use the portable decoder. Malformed-byte fallback, BOM handling, JSON parsing, validation and stored encoding remain compatible.
@@ -18,6 +23,91 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `restoreFile()` and `materializeFile()` accept output names inside the base directory that begin with two dots, such as `..cache`. Only `..` and paths that begin with `..` plus a separator are treated as escapes.
+- When `GitPersistenceAdapter.readBlobStream()` reads a blob with a one-shot `git cat-file blob` command, it now starts that command when the caller first reads the stream, not when the stream is returned. It uses that command for a blob over 10 MiB, when its `cat-file` session cannot report the object's type and size, reports a type other than blob, or fails to read the blob, and with plumbing that has no object sessions. Plumbing 4 fails a command's stdout with `UnreadOutputLimitError` once more than 10 MiB arrives unread, so with the old eager start a blob over 10 MiB whose caller waited before reading would fail. Such a stream starts no `git cat-file blob` if it is never read, and fails with `RESOURCE_CLOSED` if first read after the adapter closed. A blob of 10 MiB or less that the adapter's `cat-file` session reads is still read into memory before `readBlobStream()` returns, and its stream still yields after close.
+
+## [7.2.0] — 2026-11-06
+
+### Changed
+
+- The reservation index is now a path-compressed trie (#167). A record sits at
+  the shortest route prefix no other record shares, so a ledger update writes
+  one record blob and about log16(records) trees instead of 64. A 7.1.0 index
+  still reads and updates without migration. git-cas 7.1.0 refuses an index
+  written by this version as corrupt on read, list and recovery, so every
+  process that reads or writes a clone's reservation ledger must upgrade
+  together.
+
+## [7.1.0] — 2026-11-02
+
+### Added
+
+- Add the `cas.reservations.open()` capability with durable record-slot
+  policy, lifecycle operations, exact original/final page retrieval and bounded
+  snapshot listing. Reconciliation finishes installed storage phases or cleans
+  cancelled residue; it never arms or executes an application effect. Cursors
+  bind namespace, snapshot and phase filter; unavailable snapshots do not
+  silently restart. Native fault/race/GC and finite cost/residency witnesses
+  accompany the implementation. Record-slot limits are not physical-byte
+  quotas, and CAS never executes or retries application effects.
+
+### Internal
+
+- Define the durable retention reservation protocol for #157. The private
+  transition core and its tests were the first implementation checkpoint.
+- Add the private reservation point index and canonical record codec. Lookups
+  and updates follow one bounded 64-digit path; corrupt tree names cannot
+  masquerade as absent attempts. Native SHA-1/SHA-256 fixtures verify tree
+  persistence through reopen and GC under explicit harness roots.
+- Add private durable record-slot admission: immutable namespace policy and
+  charged count publish with the attempt index through one checked parentless
+  ledger ref. Exact retries recover at capacity; response loss stays uncertain
+  unless the same attempt is observed installed. Add exact direct/symbolic ref
+  inspection to the ref port and native adapter. Separate native processes
+  verify capacity-one contention, exact retries, lost acknowledgements and
+  reopen/GC in both object formats.
+- Add private ordered evidence custody and lifecycle publication. Preparation
+  pins actual page/support/history edges before its ledger acknowledgement;
+  settlement retains preparation as a commit parent. Only a freshly
+  acknowledged armed transition permits an external effect. Cancellation
+  first publishes its terminal tombstone and refund, then deletes its exact
+  pin; failed cleanup leaves retryable residue. Recovery verifies required
+  custody rather than trusting an armed record alone. Native races, GC and
+  before/after faults at every durable ref boundary cover both object formats.
+  The public facade now composes this protocol without a second lifecycle.
+
+### Fixed
+
+- Install the Deno CI image from the existing frozen pnpm dependency graph and
+  run Deno in manual `node_modules` mode across CI and release verification.
+  Fresh Deno resolution no longer selects
+  unrelated newer transitive releases before the runtime tests can start (#159).
+
+## [7.0.0] — 2026-11-01
+
+### Breaking Changes
+
+- Upgrade `zod` from 3 to 4 (`^4.6.7`). The public
+  `@git-stunts/git-cas/schema` exports now use Zod 4 objects and generic types.
+  Consumers composing these schemas must use Zod 4 and update annotations that
+  depend on Zod 3 generics. Parse-only callers do not need to compose schemas.
+- Integer validation now rejects values above `Number.MAX_SAFE_INTEGER`,
+  including manifest/chunk sizes, indices, chunking and KDF parameters, key
+  versions, frame sizes, and sub-manifest counts and offsets. Existing stored
+  metadata outside that bound can no longer be read; there is no fallback.
+  See [UPGRADING.md](UPGRADING.md) for affected callers and fields.
+- Validation text changes where no custom message is set. The
+  `Invalid manifest data:` and `Invalid chunk data:` prefixes remain, but a
+  matching encryption scheme with a fractional or infinite integer field can
+  now report `Invalid input` instead of a specific integer diagnostic.
+  Unmatched schemes already reported `Invalid input` with Zod 3.
+
+### Changed
+
+- Schema source rules and custom messages are unchanged. Default validation
+  messages now follow Zod 4 and any application configuration of the shared
+  Zod 4 instance, such as `z.config(...)` locale or error customization.
+- Require published Plumbing `^3.3.3`, which also uses Zod 4. The locked
+  production dependency tree no longer contains Zod 3.
 
 ## [6.5.12] — 2026-10-20
 
