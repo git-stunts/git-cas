@@ -2,6 +2,10 @@
 
 This guide covers breaking changes and migration steps for git-cas releases.
 
+## Unreleased: `@git-stunts/plumbing` 4.0.0-rc.1
+
+git-cas now depends on `@git-stunts/plumbing` `4.0.0-rc.1`. git-cas's own API and stored data do not change. If your application also uses plumbing directly, read the plumbing 4.0.0 changelog: a deadline now kills git's whole process group and is not retried, more than 10 MiB of unread stdout fails with `UnreadOutputLimitError`, `GitSha` accepts SHA-256 ids, and plumbing forwards `SIGINT`, `SIGTERM` and `SIGHUP` to running git commands (declare a handler plumbing cannot see with `declareSignalHandler()`). A plumbing instance you pass to `ContentAddressableStore` may be 3.3 or 4.0; git-cas uses only the command, stream and session APIs both provide.
+
 ## v6.5.12 To v7.0.0 (candidate)
 
 This is a breaking migration because the
