@@ -289,22 +289,22 @@ export default class GitPersistenceAdapter extends GitPersistencePort {
   async readBlobStream(oid) {
     return await this.#runOperation(async () => {
       if (!this.#sessions.supports('catFile')) {
-        return await this.#openBlobStream(oid);
+        return this.#openBlobStream(oid);
       }
       let info;
       try {
         info = await this.#readObjectInfo(oid);
       } catch {
-        return await this.#openBlobStream(oid);
+        return this.#openBlobStream(oid);
       }
       if (info.type !== 'blob' || info.size > MAX_SESSION_STREAM_BLOB_BYTES) {
-        return await this.#openBlobStream(oid);
+        return this.#openBlobStream(oid);
       }
       try {
         const content = await this.#readBlobFromSession(oid, MAX_SESSION_STREAM_BLOB_BYTES);
         return GitPersistenceAdapter.#singleBufferStream(content);
       } catch {
-        return await this.#openBlobStream(oid);
+        return this.#openBlobStream(oid);
       }
     });
   }
@@ -327,8 +327,18 @@ export default class GitPersistenceAdapter extends GitPersistencePort {
     return GitPersistenceAdapter.#toBuffer(object.content);
   }
 
-  async #openBlobStream(oid) {
-    return await this.#openBufferStream(['cat-file', 'blob', oid]);
+  /**
+   * Returns a blob stream whose `git cat-file blob` starts on the first read.
+   *
+   * Plumbing drains a command's stdout while nobody reads it and fails the
+   * stream once more than 10 MiB is unread, so starting the command before
+   * the caller reads would fail a large blob read by a caller that waits.
+   *
+   * @param {string} oid
+   * @returns {AsyncIterable<Buffer>}
+   */
+  async *#openBlobStream(oid) {
+    yield* await this.#runOperation(() => this.#openBufferStream(['cat-file', 'blob', oid]));
   }
 
   /**

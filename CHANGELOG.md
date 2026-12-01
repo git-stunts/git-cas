@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `@git-stunts/plumbing` is pinned to exactly `4.0.0-rc.1`, the first 4.0.0 release candidate (npm `next` tag), in place of `^3.3.3`. An application that passes its own plumbing instance to git-cas must use the same version, `4.0.0-rc.1`, so that git-cas recognises plumbing's errors; see `UPGRADING.md`. git-cas already accepts 40- and 64-digit object ids, installs no signal handlers, supplies no custom command runner, and does not retry on plumbing timeouts. The unit and integration suites pass on Node, Bun and Deno, and 500 consecutive two-writer guarded root-set replacements (`scripts/diagnostics/stress-root-set-replacement.js`) each accept exactly one winner.
+- With 4.0.0-rc.1, a guarded `update-ref` that loses a compare-and-swap race through `plumbing.execute()` reports git's complete stderr and arrives as `GitRepositoryLockedError` (git-stunts/plumbing#9). Root-set persistence keeps its fallback that treats an exit-128 failure with empty stderr and an observed head advance as a conflict.
+
+### Fixed
+
+- When `GitPersistenceAdapter.readBlobStream()` reads a blob with a one-shot `git cat-file blob` command, it now starts that command when the caller first reads the stream, not when the stream is returned. It uses that command for a blob over 10 MiB, when its `cat-file` session cannot report the object's type and size, reports a type other than blob, or fails to read the blob, and with plumbing that has no object sessions. Plumbing 4 fails a command's stdout with `UnreadOutputLimitError` once more than 10 MiB arrives unread, so with the old eager start a blob over 10 MiB whose caller waited before reading would fail. Such a stream starts no `git cat-file blob` if it is never read, and fails with `RESOURCE_CLOSED` if first read after the adapter closed. A blob of 10 MiB or less that the adapter's `cat-file` session reads is still read into memory before `readBlobStream()` returns, and its stream still yields after close.
+
 ## [7.2.0] — 2026-11-06
 
 ### Changed
