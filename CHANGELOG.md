@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `GitPersistenceAdapter.readBlobStream()` starts `git cat-file blob` when the caller first reads the stream, not when the stream is returned. Plumbing 4 fails a command's stdout with `UnreadOutputLimitError` once more than 10 MiB arrives unread, so with the old eager start a blob over 10 MiB whose caller waited before reading would fail. A stream that is never read now starts no git process, and one first read after the adapter closed fails with `RESOURCE_CLOSED`.
+- When `GitPersistenceAdapter.readBlobStream()` reads a blob with a one-shot `git cat-file blob` command, it now starts that command when the caller first reads the stream, not when the stream is returned. It uses that command for a blob over 10 MiB, when its `cat-file` session cannot report the object's type and size, reports a type other than blob, or fails to read the blob, and with plumbing that has no object sessions. Plumbing 4 fails a command's stdout with `UnreadOutputLimitError` once more than 10 MiB arrives unread, so with the old eager start a blob over 10 MiB whose caller waited before reading would fail. Such a stream starts no `git cat-file blob` if it is never read, and fails with `RESOURCE_CLOSED` if first read after the adapter closed. A blob of 10 MiB or less that the adapter's `cat-file` session reads is still read into memory before `readBlobStream()` returns, and its stream still yields after close.
 
 ## [7.2.0] — 2026-11-06
 

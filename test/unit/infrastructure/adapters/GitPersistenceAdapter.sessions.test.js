@@ -957,8 +957,8 @@ async function readOneChunkAndAbandon(source) {
   expect(first.done).toBe(false);
 }
 
-describe('GitPersistenceAdapter deferred blob stream', () => {
-  it('starts no Git process for a blob stream that is never read', async () => {
+describe('GitPersistenceAdapter deferred one-shot cat-file blob stream', () => {
+  it('starts no git cat-file blob command for a stream that is never read', async () => {
     const plumbing = sessionPlumbing();
     const adapter = new GitPersistenceAdapter({ plumbing, policy: noPolicy });
 
@@ -968,7 +968,7 @@ describe('GitPersistenceAdapter deferred blob stream', () => {
     expect(plumbing.executeStream).not.toHaveBeenCalled();
   });
 
-  it('refuses to start a blob stream first read after close', async () => {
+  it('refuses to start git cat-file blob for a stream first read after close', async () => {
     const plumbing = sessionPlumbing();
     const adapter = new GitPersistenceAdapter({ plumbing, policy: noPolicy });
 
