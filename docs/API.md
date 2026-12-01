@@ -1056,47 +1056,19 @@ backpressure. It works with `assets.open()` and `restoreStream()` or another
 byte source. `assets.open()`, `restoreStream()`, `restore()` and the existing
 `restoreFile()` keep their contracts. No caller is switched to file output.
 
-`source`, `baseDirectory` and `outputPath` are required. The base and output
-parent must exist. Absolute output paths must remain inside the base. The
-output path must name a file inside the base, not the base directory itself;
-that path is rejected before the source is read. Existing
-symlink prefixes are resolved using the same path boundary as `restoreFile()`.
-Parent directories are trusted local application directories; this check does
-not make concurrent hostile path replacement safe.
+`source`, `baseDirectory` and `outputPath` are required. The base and output parent must exist. Absolute output paths must remain inside the base. The output path must name a file inside the base, not the base directory itself; that path is rejected before the source is read. Existing symlink prefixes are resolved using the same path boundary as `restoreFile()`. Parent directories are trusted local application directories; this check does not make concurrent hostile path replacement safe.
 
-The helper writes a private, uniquely named sibling temporary file, waits for
-the source and write pipeline to complete, optionally compares the plaintext
-SHA-256, checks cancellation, then renames into place. It does not collect the
-whole file. Encryption authentication and existing buffering limits belong to
-the source: whole-object `assets.open()` retains its existing buffer limits.
-Without `expectedSha256`, there is no additional whole-file digest check beyond
-what the source provides. Digest hex is case-insensitive. Each chunk is copied when it is pulled, so the
-published file, and any digest check, hold exactly the bytes the source yielded,
-even if the source reuses a buffer after yielding it.
+If `outputPath` itself is an existing symlink, the helper follows it: the link must resolve inside the base, the file it names is replaced, and the link is left in place. The helper never replaces the link itself.
 
-Source, authentication, write, digest and cancellation failures before rename
-leave an existing destination untouched. Cancellation and write failures settle
-the call even while the source is waiting to produce its next chunk; the helper then asks
-the source to return, without waiting for it to resume. Temporary output is removed on normal
-success and failure. The final file has permissions no broader than `0600`.
-Concurrent successful publishers use last-rename-wins behavior. Rename is the
-publication point; a later temporary-directory cleanup error can be reported
-after publication. If cleanup also fails after an earlier failure, the earlier
-failure is reported and the private temporary directory can remain. A crash can leave a private temporary directory, which the
-application may reclaim after establishing that no active writer owns it.
+The helper writes a private, uniquely named sibling temporary file, waits for the source and write pipeline to complete, optionally compares the plaintext SHA-256, checks cancellation, then renames into place. It does not collect the whole file. Encryption authentication and existing buffering limits belong to the source: whole-object `assets.open()` retains its existing buffer limits. Without `expectedSha256`, there is no additional whole-file digest check beyond what the source provides. Digest hex is case-insensitive. Each chunk is copied when it is pulled, so the published file, and any digest check, hold exactly the bytes the source yielded, even if the source reuses a buffer after yielding it.
 
-This guarantees atomic visibility of one file on filesystems supporting atomic
-same-filesystem rename. It does not fsync, provide power-loss durability,
-create parents, transfer retention, change Git refs, enforce cache quotas,
-manage eviction, or transact a whole directory. Applications own those policies.
+The helper does not iterate the source until the options and path checks have passed, so a rejected call starts no read. `assets.open()` does no work, and starts no `git cat-file`, before its first pull. Once started, the helper pulls continuously, limited only by write backpressure.
 
-Errors: malformed options, digest syntax, a `signal` that is not an
-`AbortSignal` or a source chunk that is not a `Uint8Array` use
-`INVALID_OPTIONS`; an escaping
-path or an output path that resolves to the base directory uses
-`SECURITY_BOUNDARY_VIOLATION`; a full-file digest mismatch uses
-`INTEGRITY_ERROR`. Source errors are propagated unchanged, including falsy rejection values; cancellation and filesystem
-errors retain their underlying runtime error forms.
+The call resolves if and only if the file was published. Rename is the publication point. Source, authentication, write, digest and cancellation failures before rename reject and leave an existing destination untouched. Cancellation and write failures settle the call even while the source is waiting to produce its next chunk; the helper then asks the source to return, without waiting for it to resume. A source that was blocked in a pull may therefore finish that one pull after the call settles, and that late pull's bytes or error are discarded, so closing the CAS session once the call settles is safe. Temporary output is removed on success and failure. If removing the empty temporary directory fails after publication, the call still resolves and the directory can remain. If cleanup also fails after an earlier failure, the earlier failure is reported and the private temporary directory can remain. The final file has permissions no broader than `0600`. Concurrent successful publishers use last-rename-wins behavior.
+
+This guarantees atomic visibility of one file on filesystems supporting atomic same-filesystem rename. It does not fsync the file or its directory. After a crash or power loss, the destination can therefore hold the previous contents, the new contents, or, on some filesystems, an empty or truncated file, and a private `.git-cas-materialize-*` temporary directory can remain beside it. An application that needs durability must fsync itself; it may delete leftover `.git-cas-materialize-*` directories after establishing that no active writer owns them. The helper does not create parents, transfer retention, change Git refs, enforce cache quotas, manage eviction, or transact a whole directory. Applications own those policies.
+
+Errors: malformed options, digest syntax, a `signal` that is not an `AbortSignal` or a source chunk that is not a `Uint8Array` use `INVALID_OPTIONS`; an escaping path or an output path that resolves to the base directory uses `SECURITY_BOUNDARY_VIOLATION`; a full-file digest mismatch uses `INTEGRITY_ERROR`. Cancellation always rejects with `signal.reason`, whenever it happens. Source errors are propagated unchanged, including falsy rejection values; filesystem errors retain their underlying runtime error forms.
 
 ### `assets.adopt()`
 

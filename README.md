@@ -148,9 +148,7 @@ async function materializeAsset(handle) {
 }
 ```
 
-The helper stages beside the destination and renames on success. See the
-[contract, cancellation and optional SHA-256 check](./docs/API.md#optional-file-materialization-git-stuntsgit-casfiles).
-The application owns cache policy and durability requirements.
+The helper stages beside the destination, renames on success, and resolves if and only if the file was published. It does not fsync, so after a crash or power loss the destination can hold the old contents, the new contents, or an empty or truncated file on some filesystems. After cancellation, a source that was blocked in a pull may finish that one pull after the helper settles; its result or error is discarded, so closing the session once the helper settles, as above, is safe. See the [contract, cancellation and optional SHA-256 check](./docs/API.md#optional-file-materialization-git-stuntsgit-casfiles). The application owns cache policy and durability requirements.
 
 ## Capability Map
 

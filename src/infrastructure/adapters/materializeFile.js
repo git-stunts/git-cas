@@ -42,7 +42,9 @@ export async function materializeFile(options = {}) {
     await rm(temporary, { recursive: true, force: true }).catch(() => {});
     throw error;
   }
-  await rm(temporary, { recursive: true, force: true });
+  // Rename is the publication point: resolve if and only if the file was published.
+  // An empty private directory left by a failed cleanup is documented reclaimable residue.
+  await rm(temporary, { recursive: true, force: true }).catch(() => {});
   return { bytesWritten };
 }
 
@@ -61,6 +63,8 @@ async function writeStaged({ source, staged, counter, signal }) {
   try {
     await pipeline(Readable.from(chunks, { objectMode: false }), counter, file, { signal });
   } catch (error) {
+    // Cancellation always rejects with the caller's reason, not the pipeline's own AbortError.
+    if (signal?.aborted) { throw signal.reason; }
     // Streams report a falsy error as a premature close; keep the value the source threw.
     throw sourceFailure ? sourceFailure.error : error;
   } finally {

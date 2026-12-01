@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { chmod, mkdtemp, readFile, readdir, rm, writeFile, mkdir, symlink } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, readdir, readlink, rm, writeFile, mkdir, symlink } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import os from 'node:os';
 import { runInNewContext } from 'node:vm';
@@ -389,5 +389,79 @@ describe('file materialization empty chunks', () => {
     }
     await expect(materializeFile(options({ source: empties() }))).resolves.toEqual({ bytesWritten: 0 });
     expect(observed).toBe(true);
+  });
+});
+
+describe('file materialization cancellation reason', () => {
+  async function abortWhileBlocked(chunks) {
+    const controller = new globalThis.AbortController();
+    const reason = new Error('caller cancelled');
+    const entered = gate();
+    const blocked = gate();
+    async function* stalled() {
+      for (const chunk of chunks) { yield chunk; }
+      entered.resolve();
+      await blocked.promise;
+    }
+    const pending = materializeFile(options({ source: stalled(), signal: controller.signal }));
+    await entered.promise;
+    controller.abort(reason);
+    try {
+      await expect(pending).rejects.toBe(reason);
+    } finally {
+      blocked.resolve();
+    }
+  }
+
+  it('rejects with signal.reason when cancelled before the first pull', async () => {
+    const controller = new globalThis.AbortController();
+    const reason = new Error('caller cancelled');
+    controller.abort(reason);
+    await expect(materializeFile(options({ signal: controller.signal }))).rejects.toBe(reason);
+  });
+
+  it('rejects with signal.reason when cancelled while the producer is blocked', async () => {
+    await abortWhileBlocked([Buffer.from('partial')]);
+    expect(await entries()).toEqual([]);
+  });
+
+  it('rejects with signal.reason when cancelled before any chunk', async () => {
+    await abortWhileBlocked([]);
+    expect(await entries()).toEqual([]);
+  });
+});
+
+describe('file materialization destination symlink', () => {
+  it('replaces the in-base file a destination symlink names and keeps the link', async () => {
+    await writeFile(path.join(base, 'target.md'), 'original');
+    await symlink('target.md', path.join(base, 'doc.md'));
+    await expect(materializeFile(options())).resolves.toEqual({ bytesWritten: 8 });
+    expect(await readFile(path.join(base, 'target.md'), 'utf8')).toBe('complete');
+    expect(await readlink(path.join(base, 'doc.md'))).toBe('target.md');
+    expect((await entries()).sort()).toEqual(['doc.md', 'target.md']);
+  });
+});
+
+describe('file materialization late pull after cancellation', () => {
+  it('discards a blocked pull that fails after the call settled', async () => {
+    const controller = new globalThis.AbortController();
+    const entered = gate();
+    const blocked = gate();
+    const resumed = gate();
+    async function* closedLater() {
+      yield Buffer.from('partial');
+      entered.resolve();
+      await blocked.promise;
+      resumed.resolve();
+      throw Object.assign(new Error('session closed'), { code: 'RESOURCE_CLOSED' });
+    }
+    const pending = materializeFile(options({ source: closedLater(), signal: controller.signal }));
+    await entered.promise;
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    blocked.resolve();
+    await resumed.promise;
+    await new Promise((resolve) => { globalThis.setImmediate(resolve); });
+    expect(await entries()).toEqual([]);
   });
 });
