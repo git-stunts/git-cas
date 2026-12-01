@@ -43,7 +43,7 @@ import resolveChunker from './src/infrastructure/chunkers/resolveChunker.js';
 import { CasError, createCasError, ErrorCodes } from './src/domain/errors/index.js';
 import FixedChunker from './src/infrastructure/chunkers/FixedChunker.js';
 import NodeCompressionAdapter from './src/infrastructure/adapters/NodeCompressionAdapter.js';
-import { PACKAGE_VERSION } from './src/package-version.js';
+import { MANIFEST_FORMAT_VERSION, PACKAGE_VERSION } from './src/package-version.js';
 import parseApplicationHandle from './src/domain/value-objects/ApplicationHandle.js';
 
 /** @typedef {import('./src/domain/value-objects/Manifest.js').default} Manifest */
@@ -336,7 +336,7 @@ export default class ContentAddressableStore {
       maxRestoreBufferSize: cfg.maxRestoreBufferSize,
       maxBlobSize: cfg.maxBlobSize,
       compressionAdapter: cfg.compressionAdapter || new NodeCompressionAdapter(),
-      formatVersion: PKG_VERSION,
+      formatVersion: MANIFEST_FORMAT_VERSION,
     });
 
     const ref = new GitRefAdapter({
