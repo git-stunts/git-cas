@@ -465,3 +465,38 @@ describe('file materialization late pull after cancellation', () => {
     expect(await entries()).toEqual([]);
   });
 });
+
+describe('file materialization dangling destination symlink', () => {
+  it('rejects a destination symlink loop without consuming the source', async () => {
+    await symlink('b.md', path.join(base, 'doc.md'));
+    await symlink('doc.md', path.join(base, 'b.md'));
+    let pulled = false;
+    async function* untouched() { pulled = true; yield Buffer.from('no'); }
+    await expect(materializeFile(options({ source: untouched() }))).rejects.toMatchObject({ code: 'ELOOP' });
+    expect(pulled).toBe(false);
+  });
+
+  it('creates the missing in-base file a dangling destination symlink names and keeps the link', async () => {
+    await symlink('target.md', path.join(base, 'doc.md'));
+    await expect(materializeFile(options())).resolves.toEqual({ bytesWritten: 8 });
+    expect(await readFile(path.join(base, 'target.md'), 'utf8')).toBe('complete');
+    expect(await readlink(path.join(base, 'doc.md'))).toBe('target.md');
+    expect((await entries()).sort()).toEqual(['doc.md', 'target.md']);
+  });
+
+  it('rejects a dangling destination symlink to outside the base without consuming the source', async () => {
+    const outside = await mkdtemp(path.join(os.tmpdir(), 'cas-outside-'));
+    try {
+      await symlink(path.join(outside, 'escape.md'), path.join(base, 'doc.md'));
+      let pulled = false;
+      async function* untouched() { pulled = true; yield Buffer.from('no'); }
+      await expect(materializeFile(options({ source: untouched() })))
+        .rejects.toMatchObject({ code: 'SECURITY_BOUNDARY_VIOLATION' });
+      expect(pulled).toBe(false);
+      expect(await readdir(outside)).toEqual([]);
+      expect(await readlink(path.join(base, 'doc.md'))).toBe(path.join(outside, 'escape.md'));
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+});
