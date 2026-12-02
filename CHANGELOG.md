@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Canonical Taskalisk issue templates** — `.github/ISSUE_TEMPLATE/` now
+  carries the canonical Taskalisk Bug, Feature, Task, Decision, Research,
+  Investigation, and Spike templates. Each starts with an `issue-dag/2`
+  frontmatter block. The Markdown Bug template replaces the `bug.yml` issue
+  form. The `goalpost.yml`, `slice.yml`, `debt.yml`, and `idea.yml` forms stay,
+  because `docs/method/process.md` defines goalposts and slices as the release
+  structure and no canonical template covers debt or ideas. Blank issues are
+  enabled again, as in the canonical `config.yml`; the security contact link
+  stays.
+
 ## [8.0.0-rc.1] — 2026-12-01
 
 ### Breaking Changes

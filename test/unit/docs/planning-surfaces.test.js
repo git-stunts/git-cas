@@ -80,7 +80,7 @@ describe('planning surfaces', () => { // eslint-disable-line max-lines-per-funct
     const forms = [
       '.github/ISSUE_TEMPLATE/goalpost.yml',
       '.github/ISSUE_TEMPLATE/slice.yml',
-      '.github/ISSUE_TEMPLATE/bug.yml',
+      '.github/ISSUE_TEMPLATE/bug.md',
       '.github/ISSUE_TEMPLATE/debt.yml',
       '.github/ISSUE_TEMPLATE/idea.yml',
     ];
@@ -91,6 +91,9 @@ describe('planning surfaces', () => { // eslint-disable-line max-lines-per-funct
 
     expect(read('.github/ISSUE_TEMPLATE/goalpost.yml')).toContain('type:goalpost');
     expect(read('.github/ISSUE_TEMPLATE/slice.yml')).toContain('type:slice');
+    expect(read('.github/ISSUE_TEMPLATE/bug.md')).toContain('type:bug');
+    expect(read('.github/ISSUE_TEMPLATE/debt.yml')).toContain('type:debt');
+    expect(read('.github/ISSUE_TEMPLATE/idea.yml')).toContain('type:idea');
     expect(read('docs/method/process.md')).toContain('.github/ISSUE_TEMPLATE/');
   });
 
