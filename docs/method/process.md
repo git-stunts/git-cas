@@ -80,8 +80,15 @@ GitHub Milestones. A release milestone is made of GitHub Issues:
 Goalposts and slices are tracked in GitHub, not in repo-local Markdown.
 
 Use [docs/templates/design-doc.md](../templates/design-doc.md) for new cycle
-designs. Use the GitHub issue forms under `.github/ISSUE_TEMPLATE/` for
-goalposts, slices, bugs, debt, and ideas.
+designs. Use the GitHub issue templates under `.github/ISSUE_TEMPLATE/`:
+
+- The `goalpost.yml`, `slice.yml`, `debt.yml`, and `idea.yml` issue forms for
+  goalposts, slices, debt, and ideas.
+- The canonical Taskalisk templates (Bug, Feature, Task, Decision, Research,
+  Investigation, Spike) for all other cards. Each starts with an
+  `issue-dag/2` frontmatter block. After GitHub numbers the issue, replace
+  `NEW` in `.id` with the issue number, and list each prerequisite issue under
+  `.blocked_by`.
 
 ## GitHub Tracker
 

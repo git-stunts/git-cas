@@ -81,6 +81,11 @@ local-only surfaces.
   `KEEP` — reusable release-goalpost issue form for fresh planning.
 - [.github/ISSUE_TEMPLATE/slice.yml](../.github/ISSUE_TEMPLATE/slice.yml):
   `KEEP` — reusable slice issue form for turn-sized proof work.
+- [.github/ISSUE_TEMPLATE/bug.md](../.github/ISSUE_TEMPLATE/bug.md) and the
+  other canonical Taskalisk templates (`feature.md`, `task.md`,
+  `decision.md`, `research.md`, `investigation.md`, `spike.md`): `KEEP` —
+  issue cards that carry `issue-dag/2` frontmatter. Copied verbatim from the
+  Taskalisk skill; only `.id` and the `labels:` header are local.
 - [docs/method/release.md](./method/release.md): `KEEP` — canonical release
   process for fresh work.
 - [docs/method/backlog/README.md](./method/backlog/README.md): `KEEP` —
