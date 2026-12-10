@@ -234,3 +234,22 @@ it('delegates the exact conditional update before issuing its witness', async ()
   await expect(publish(publications, handle)).rejects.toBe(failure);
   expect(await ref.resolveRef(second.ref)).toBe(second.commitId);
 });
+
+it('anchors the witness to the ref admitted before the asynchronous update', async () => {
+  const refInput = { name: 'refs/warp/first', expected: null };
+  const { persistence, publications, ref } = makeService({
+    updatePublicationRef: async (edit, updateNormally) => {
+      await updateNormally();
+      expect(edit.ref).toBe('refs/warp/first');
+      refInput.name = 'refs/warp/second';
+    },
+  });
+  const result = await publications.commit({
+    root: await makeHandle(persistence, 'captured'),
+    commit: { message: 'capture admission' },
+    ref: refInput,
+  });
+  expect(await ref.resolveRef('refs/warp/first')).toBe(result.commitId);
+  expect(result.witness.root.ref).toBe('refs/warp/first');
+  expect(result.ref).toBe('refs/warp/first');
+});

@@ -59,7 +59,8 @@ export default class PublicationService {
    * @returns {Promise<object>}
    */
   async commit({ root: handle, commit, ref }) {
-    const namespace = this.#authorizeRef(ref?.name);
+    const refName = ref?.name;
+    const namespace = this.#authorizeRef(refName);
     const expected = PublicationService.#normalizeExpected(ref);
     const message = PublicationService.#normalizeMessage(commit?.message);
     const parentOids = await this.#normalizeParents(commit?.parents ?? []);
@@ -71,7 +72,7 @@ export default class PublicationService {
       parentOids,
       message,
     });
-    await this.#updateRef({ ref: ref.name, commitId, expected });
+    await this.#updateRef({ ref: refName, commitId, expected });
 
     const witness = new RetentionWitness({
       handle: target.handle,
@@ -80,7 +81,7 @@ export default class PublicationService {
       root: {
         kind: 'publication',
         namespace,
-        ref: ref.name,
+        ref: refName,
         generation: commitId,
         path: '/',
       },
@@ -89,7 +90,7 @@ export default class PublicationService {
     return Object.freeze({
       operation: 'publication',
       commitId,
-      ref: ref.name,
+      ref: refName,
       root: target.handle,
       witness,
     });
