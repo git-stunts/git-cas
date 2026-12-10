@@ -151,6 +151,7 @@ export default class ContentAddressableStore {
    * @param {object} [options.bundleLimits] - Repository-wide maximum bundle admission limits.
    * @param {number} [options.maxBundleNestingDepth=32] - Maximum nested bundle depth.
    * @param {import('./src/ports/CompressionPort.js').default} [options.compressionAdapter] - Compression adapter (default NodeCompressionAdapter).
+   * @param {(edit: {ref: string, newOid: string, expectedOldOid: string|null}) => Promise<void>} [options.updatePublicationRef] - Conditional update for application publications.
    * @param {string[]} [options.applicationRefPrefixes] - Explicit application ref namespaces allowed for generic publication.
    * @param {{ now(): Date }} [options.clock] - Injectable clock for deterministic evidence.
    */
@@ -174,6 +175,7 @@ export default class ContentAddressableStore {
     maxBundleNestingDepth,
     compressionAdapter,
     applicationRefPrefixes,
+    updatePublicationRef,
     clock,
   }) {
     this.#config = {
@@ -196,6 +198,7 @@ export default class ContentAddressableStore {
       maxBundleNestingDepth,
       compressionAdapter,
       applicationRefPrefixes,
+      updatePublicationRef,
       clock,
     };
     this.service = null;
@@ -264,7 +267,7 @@ export default class ContentAddressableStore {
     });
   }
 
-  /** @type {{ plumbing: *, chunkSize?: number, codec?: *, policy?: *, crypto?: *, observability?: *, merkleThreshold?: number, concurrency?: number, chunking?: *, chunker?: *, maxRestoreBufferSize?: number, maxBlobSize?: number, maxPageSize?: number, pageCacheEntries?: number, pageCacheBytes?: number, bundleLimits?: object, maxBundleNestingDepth?: number, compressionAdapter?: *, applicationRefPrefixes?: string[], clock?: { now(): Date } }} */
+  /** @type {{ plumbing: *, chunkSize?: number, codec?: *, policy?: *, crypto?: *, observability?: *, merkleThreshold?: number, concurrency?: number, chunking?: *, chunker?: *, maxRestoreBufferSize?: number, maxBlobSize?: number, maxPageSize?: number, pageCacheEntries?: number, pageCacheBytes?: number, bundleLimits?: object, maxBundleNestingDepth?: number, compressionAdapter?: *, applicationRefPrefixes?: string[], updatePublicationRef?: (edit: {ref: string, newOid: string, expectedOldOid: string|null}) => Promise<void>, clock?: { now(): Date } }} */
   #config;
   /** @type {AssetService|null} */
   #assetService = null;
@@ -433,6 +436,7 @@ export default class ContentAddressableStore {
       ref,
       resolveRoot: (handle) => this.#resolvePublicationRoot(handle),
       applicationRefPrefixes: cfg.applicationRefPrefixes,
+      updatePublicationRef: cfg.updatePublicationRef,
       clock: cfg.clock,
     });
   }

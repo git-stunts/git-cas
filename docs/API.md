@@ -85,6 +85,7 @@ new ContentAddressableStore(options);
 - `options.bundleLimits` (optional): Repository maximums for bundle members, path bytes, descriptor bytes, fanout entries, and fanout depth
 - `options.maxBundleNestingDepth` (optional): Maximum nested bundle depth (default: 32)
 - `options.compressionAdapter` (optional): CompressionPort implementation (default: NodeCompressionAdapter)
+- `options.updatePublicationRef` (optional): Delegate the conditional ref update for application publications to a trusted coordinator. It receives `{ ref, newOid, expectedOldOid }`. A null expected OID requires an absent ref. Compare and update atomically in the same repository. Resolve only when the update has committed. Rejections propagate directly, including indeterminate outcomes. Git CAS issues a witness after the coordinator confirms the update.
 - `options.applicationRefPrefixes` (optional): Explicit application-owned ref prefixes allowed for generic publication; publication is disabled when omitted, and Git/CAS-managed namespaces are always reserved
 - `options.clock` (optional): `{ now(): Date }` clock used for deterministic staged results and retention witnesses
 

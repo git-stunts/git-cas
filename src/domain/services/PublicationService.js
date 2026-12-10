@@ -29,17 +29,23 @@ export default class PublicationService {
   #clock;
   #ref;
   #resolveRoot;
+  #updatePublicationRef;
 
   /**
    * @param {object} options
    * @param {import('../../ports/GitRefPort.js').default} options.ref
    * @param {(handle: unknown) => Promise<object>} options.resolveRoot
+   * @param {(edit: {ref: string, newOid: string, expectedOldOid: string|null}) => Promise<void>} [options.updatePublicationRef]
    * @param {string[]} [options.applicationRefPrefixes]
    * @param {{ now(): Date }} [options.clock]
    */
-  constructor({ ref, resolveRoot, applicationRefPrefixes = [], clock = DEFAULT_CLOCK }) {
+  constructor({ ref, resolveRoot, updatePublicationRef, applicationRefPrefixes = [], clock = DEFAULT_CLOCK }) {
     PublicationService.#assertDependencies(ref, resolveRoot, clock);
     this.#applicationRefPrefixes = PublicationService.#normalizePrefixes(applicationRefPrefixes);
+    if (updatePublicationRef !== undefined && typeof updatePublicationRef !== 'function') {
+      throw PublicationService.#invalid('updatePublicationRef must be a function');
+    }
+    this.#updatePublicationRef = updatePublicationRef;
     this.#ref = ref;
     this.#resolveRoot = resolveRoot;
     this.#clock = clock;
@@ -111,12 +117,14 @@ export default class PublicationService {
   }
 
   async #updateRef({ ref, commitId, expected }) {
+    const edit = { ref, newOid: commitId, expectedOldOid: expected };
+    if (this.#updatePublicationRef !== undefined) {
+      // The coordinator owns the outcome, including lost acknowledgements.
+      await this.#updatePublicationRef(edit);
+      return;
+    }
     try {
-      await this.#ref.updateRef({
-        ref,
-        newOid: commitId,
-        expectedOldOid: expected,
-      });
+      await this.#ref.updateRef(edit);
     } catch (error) {
       let observed;
       try {
