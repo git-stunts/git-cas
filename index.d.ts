@@ -758,7 +758,7 @@ export interface ContentAddressableStoreOptions {
   /** Application-owned ref prefixes permitted for generic publication. */
   applicationRefPrefixes?: string[];
   /** Atomically compare and update the application ref. Resolve only after commit. Rejections propagate. */
-  updatePublicationRef?: (edit: Readonly<{ ref: string; newOid: string; expectedOldOid: string | null }>) => Promise<void>;
+  updatePublicationRef?: (edit: Readonly<{ ref: string; newOid: string; expectedOldOid: string | null }>, updateNormally: () => Promise<void>) => Promise<void>;
   /** Injectable clock used for deterministic lifecycle evidence. */
   clock?: { now(): Date };
 }

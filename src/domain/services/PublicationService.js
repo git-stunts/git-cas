@@ -35,7 +35,7 @@ export default class PublicationService {
    * @param {object} options
    * @param {import('../../ports/GitRefPort.js').default} options.ref
    * @param {(handle: unknown) => Promise<object>} options.resolveRoot
-   * @param {(edit: {ref: string, newOid: string, expectedOldOid: string|null}) => Promise<void>} [options.updatePublicationRef]
+   * @param {(edit: {ref: string, newOid: string, expectedOldOid: string|null}, updateNormally: () => Promise<void>) => Promise<void>} [options.updatePublicationRef]
    * @param {string[]} [options.applicationRefPrefixes]
    * @param {{ now(): Date }} [options.clock]
    */
@@ -120,11 +120,15 @@ export default class PublicationService {
     const edit = { ref, newOid: commitId, expectedOldOid: expected };
     if (this.#updatePublicationRef !== undefined) {
       // The coordinator owns the outcome, including lost acknowledgements.
-      await this.#updatePublicationRef(edit);
+      await this.#updatePublicationRef(Object.freeze(edit), () => this.#updateNormally(edit));
       return;
     }
+    await this.#updateNormally(edit);
+  }
+
+  async #updateNormally({ ref, newOid: commitId, expectedOldOid: expected }) {
     try {
-      await this.#ref.updateRef(edit);
+      await this.#ref.updateRef({ ref, newOid: commitId, expectedOldOid: expected });
     } catch (error) {
       let observed;
       try {

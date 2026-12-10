@@ -222,11 +222,13 @@ it('delegates the exact conditional update before issuing its witness', async ()
   const handle = await makeHandle(persistence, 'guarded');
   const first = await publish(publications, handle);
   const second = await publish(publications, handle, { expected: first.commitId });
-  expect(updatePublicationRef.mock.calls).toEqual([
-    [{ ref: first.ref, newOid: first.commitId, expectedOldOid: null }],
-    [{ ref: second.ref, newOid: second.commitId, expectedOldOid: first.commitId }],
+  expect(updatePublicationRef.mock.calls.map(([edit]) => edit)).toEqual([
+    { ref: first.ref, newOid: first.commitId, expectedOldOid: null },
+    { ref: second.ref, newOid: second.commitId, expectedOldOid: first.commitId },
   ]);
   expect(second.witness.root).toMatchObject({ ref: second.ref, generation: second.commitId });
+  updatePublicationRef.mockImplementationOnce((_edit, updateNormally) => updateNormally());
+  await expect(publish(publications, handle)).rejects.toMatchObject({ code: 'PUBLICATION_CONFLICT' });
   const failure = new Error('publication outcome indeterminate');
   updatePublicationRef.mockRejectedValueOnce(failure);
   await expect(publish(publications, handle)).rejects.toBe(failure);
