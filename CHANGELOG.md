@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.0.0-rc.2] — 2026-12-10
+
 ### Added
 
 - Application publishers can supply `updatePublicationRef` to coordinate the conditional Git ref update with other writers. The retention witness names the original application ref and its committed generation.
