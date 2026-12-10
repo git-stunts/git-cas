@@ -322,3 +322,28 @@ describe('asset handle transfer', () => {
     });
   });
 });
+
+it('uses the configured updater and anchors its witness at the actual Git ref', async () => {
+  const ref = 'refs/warp/coordinated';
+  const updatePublicationRef = vi.fn(async (edit) => {
+    git(['update-ref', edit.ref, edit.newOid, edit.expectedOldOid ?? '']);
+  });
+  const coordinated = await ContentAddressableStore.open({
+    cwd: repoDir,
+    applicationRefPrefixes: ['refs/warp/'],
+    updatePublicationRef,
+  });
+  try {
+    const { staged } = await stage('coordinated', 'conditional-update');
+    const result = await coordinated.publications.commit({
+      root: staged.handle,
+      commit: { message: 'coordinated publication' },
+      ref: { name: ref, expected: null },
+    });
+    expect(updatePublicationRef).toHaveBeenCalledWith({ ref, newOid: result.commitId, expectedOldOid: null }, expect.any(Function));
+    expect(git(['rev-parse', ref])).toBe(result.witness.root.generation);
+    expect(result.witness.root.ref).toBe(ref);
+  } finally {
+    await coordinated.close();
+  }
+});

@@ -1,6 +1,6 @@
 {
   "name": "@git-stunts/git-cas",
-  "version": "8.0.0-rc.1",
+  "version": "8.0.0-rc.2",
   "description": "Content-addressed storage backed by Git's object database, with optional encryption and pluggable codecs",
   "type": "module",
   "main": "index.js",

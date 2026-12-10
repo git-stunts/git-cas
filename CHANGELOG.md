@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Application publishers can supply `updatePublicationRef` to coordinate the conditional Git ref update with other writers. The retention witness names the original application ref and its committed generation.
+
 ### Changed
 
 - **Canonical Taskalisk issue templates** — `.github/ISSUE_TEMPLATE/` now

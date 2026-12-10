@@ -29,17 +29,23 @@ export default class PublicationService {
   #clock;
   #ref;
   #resolveRoot;
+  #updatePublicationRef;
 
   /**
    * @param {object} options
    * @param {import('../../ports/GitRefPort.js').default} options.ref
    * @param {(handle: unknown) => Promise<object>} options.resolveRoot
+   * @param {(edit: {ref: string, newOid: string, expectedOldOid: string|null}, updateNormally: () => Promise<void>) => Promise<void>} [options.updatePublicationRef]
    * @param {string[]} [options.applicationRefPrefixes]
    * @param {{ now(): Date }} [options.clock]
    */
-  constructor({ ref, resolveRoot, applicationRefPrefixes = [], clock = DEFAULT_CLOCK }) {
+  constructor({ ref, resolveRoot, updatePublicationRef, applicationRefPrefixes = [], clock = DEFAULT_CLOCK }) {
     PublicationService.#assertDependencies(ref, resolveRoot, clock);
     this.#applicationRefPrefixes = PublicationService.#normalizePrefixes(applicationRefPrefixes);
+    if (updatePublicationRef !== undefined && typeof updatePublicationRef !== 'function') {
+      throw PublicationService.#invalid('updatePublicationRef must be a function');
+    }
+    this.#updatePublicationRef = updatePublicationRef;
     this.#ref = ref;
     this.#resolveRoot = resolveRoot;
     this.#clock = clock;
@@ -53,7 +59,8 @@ export default class PublicationService {
    * @returns {Promise<object>}
    */
   async commit({ root: handle, commit, ref }) {
-    const namespace = this.#authorizeRef(ref?.name);
+    const refName = ref?.name;
+    const namespace = this.#authorizeRef(refName);
     const expected = PublicationService.#normalizeExpected(ref);
     const message = PublicationService.#normalizeMessage(commit?.message);
     const parentOids = await this.#normalizeParents(commit?.parents ?? []);
@@ -65,7 +72,7 @@ export default class PublicationService {
       parentOids,
       message,
     });
-    await this.#updateRef({ ref: ref.name, commitId, expected });
+    await this.#updateRef({ ref: refName, commitId, expected });
 
     const witness = new RetentionWitness({
       handle: target.handle,
@@ -74,7 +81,7 @@ export default class PublicationService {
       root: {
         kind: 'publication',
         namespace,
-        ref: ref.name,
+        ref: refName,
         generation: commitId,
         path: '/',
       },
@@ -83,7 +90,7 @@ export default class PublicationService {
     return Object.freeze({
       operation: 'publication',
       commitId,
-      ref: ref.name,
+      ref: refName,
       root: target.handle,
       witness,
     });
@@ -111,12 +118,18 @@ export default class PublicationService {
   }
 
   async #updateRef({ ref, commitId, expected }) {
+    const edit = { ref, newOid: commitId, expectedOldOid: expected };
+    if (this.#updatePublicationRef !== undefined) {
+      // The coordinator owns the outcome, including lost acknowledgements.
+      await this.#updatePublicationRef(Object.freeze(edit), () => this.#updateNormally(edit));
+      return;
+    }
+    await this.#updateNormally(edit);
+  }
+
+  async #updateNormally({ ref, newOid: commitId, expectedOldOid: expected }) {
     try {
-      await this.#ref.updateRef({
-        ref,
-        newOid: commitId,
-        expectedOldOid: expected,
-      });
+      await this.#ref.updateRef({ ref, newOid: commitId, expectedOldOid: expected });
     } catch (error) {
       let observed;
       try {

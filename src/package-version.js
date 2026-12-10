@@ -1,4 +1,4 @@
-export const PACKAGE_VERSION = '8.0.0-rc.1';
+export const PACKAGE_VERSION = '8.0.0-rc.2';
 
 /**
  * Returns the `MAJOR.MINOR.PATCH` core of a package version. Manifests record

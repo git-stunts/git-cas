@@ -7,7 +7,7 @@ import MemoryRefAdapter from '../../../helpers/MemoryRefAdapter.js';
 
 const OBSERVED_AT = '2026-07-13T10:00:00.000Z';
 
-function makeService({ applicationRefPrefixes = ['refs/warp/'] } = {}) {
+function makeService({ applicationRefPrefixes = ['refs/warp/'], updatePublicationRef } = {}) {
   const persistence = new MemoryPersistenceAdapter();
   const ref = new MemoryRefAdapter();
   const resolveRoot = async (value) => {
@@ -18,6 +18,7 @@ function makeService({ applicationRefPrefixes = ['refs/warp/'] } = {}) {
   const publications = new PublicationService({
     ref,
     resolveRoot,
+    updatePublicationRef,
     applicationRefPrefixes,
     clock: { now: () => new Date(OBSERVED_AT) },
   });
@@ -212,4 +213,43 @@ describe('PublicationService ref failure normalization', () => {
       meta: { originalError: writeError, observationError },
     });
   });
+});
+
+it('delegates the exact conditional update before issuing its witness', async () => {
+  const updatePublicationRef = vi.fn();
+  const { persistence, publications, ref } = makeService({ updatePublicationRef });
+  updatePublicationRef.mockImplementation((edit) => ref.updateRef(edit));
+  const handle = await makeHandle(persistence, 'guarded');
+  const first = await publish(publications, handle);
+  const second = await publish(publications, handle, { expected: first.commitId });
+  expect(updatePublicationRef.mock.calls.map(([edit]) => edit)).toEqual([
+    { ref: first.ref, newOid: first.commitId, expectedOldOid: null },
+    { ref: second.ref, newOid: second.commitId, expectedOldOid: first.commitId },
+  ]);
+  expect(second.witness.root).toMatchObject({ ref: second.ref, generation: second.commitId });
+  updatePublicationRef.mockImplementationOnce((_edit, updateNormally) => updateNormally());
+  await expect(publish(publications, handle)).rejects.toMatchObject({ code: 'PUBLICATION_CONFLICT' });
+  const failure = new Error('publication outcome indeterminate');
+  updatePublicationRef.mockRejectedValueOnce(failure);
+  await expect(publish(publications, handle)).rejects.toBe(failure);
+  expect(await ref.resolveRef(second.ref)).toBe(second.commitId);
+});
+
+it('anchors the witness to the ref admitted before the asynchronous update', async () => {
+  const refInput = { name: 'refs/warp/first', expected: null };
+  const { persistence, publications, ref } = makeService({
+    updatePublicationRef: async (edit, updateNormally) => {
+      await updateNormally();
+      expect(edit.ref).toBe('refs/warp/first');
+      refInput.name = 'refs/warp/second';
+    },
+  });
+  const result = await publications.commit({
+    root: await makeHandle(persistence, 'captured'),
+    commit: { message: 'capture admission' },
+    ref: refInput,
+  });
+  expect(await ref.resolveRef('refs/warp/first')).toBe(result.commitId);
+  expect(result.witness.root.ref).toBe('refs/warp/first');
+  expect(result.ref).toBe('refs/warp/first');
 });
