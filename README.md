@@ -1,5 +1,7 @@
 # git-cas
 
+[![GitHub stars](https://img.shields.io/github/stars/git-stunts/git-cas?style=social)](https://github.com/git-stunts/git-cas) If git-cas is useful to you, a star on GitHub helps other people find it.
+
 > Modern open-source systems still rely on centralized infrastructure to distribute binary artifacts, even when their source code is fully decentralized. This creates a fragile dependency: if hosting endpoints are blocked, degraded, or removed, critical artifacts become unavailable or unverifiable.
 >
 > `git-cas` addresses this by making artifact distribution inherit Git’s existing replication model, allowing binaries to be stored, verified, and transported anywhere Git can operate, including mirrored networks, constrained environments, or fully offline contexts.
